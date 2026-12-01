@@ -48,6 +48,8 @@ if(BUILD_TESTING)
     set(TESTBENCH_DIR "${CMAKE_SOURCE_DIR}/testbench")
     set(TEST_BUILD_DIR "${CMAKE_BINARY_DIR}/testbenches")
     file(GLOB RTL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rtl/*.sv")
+    list(REMOVE_ITEM RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
+    list(PREPEND RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
     file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*_tb.cpp")
 
     function(add_verilator_test source)
