@@ -31,7 +31,21 @@ package types;
         BEQ, BNE, BLT, BGE, BLTU, BGEU
     } branch_t;
 
-    // funct3 for LOAD / STORE (access width)
+    typedef enum logic [2:0] {
+        LOAD_BYTE          = 3'b000,
+        LOAD_HALF          = 3'b001,
+        LOAD_WORD          = 3'b010,
+        LOAD_BYTE_UNSIGNED = 3'b100,
+        LOAD_HALF_UNSIGNED = 3'b101
+    } load_funct3_t;
+
+    typedef enum logic [2:0] {
+        STORE_BYTE = 3'b000,
+        STORE_HALF = 3'b001,
+        STORE_WORD = 3'b010
+    } store_funct3_t;
+
+    // Memory access width
     typedef enum logic [1:0] {
         BYTE, HALF_WORD, WORD
     } mem_size_t;

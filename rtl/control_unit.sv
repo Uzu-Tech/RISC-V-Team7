@@ -83,9 +83,10 @@ module control_unit (
                     end
                 end
 
-            7'b0000011: begin // Load instructions
+            OPCODE_LOAD: begin // Load instructions
                 case (funct3)
-                    3'b000, 3'b001, 3'b010, 3'b100, 3'b101: begin // LB, LH, LW, LBU, LHU
+                    LOAD_BYTE, LOAD_HALF, LOAD_WORD,
+                    LOAD_BYTE_UNSIGNED, LOAD_HALF_UNSIGNED: begin
                         reg_write = 1'b1;
                         alu_src = 1'b1;
                         result_src = 1'b1;
@@ -95,9 +96,9 @@ module control_unit (
             end
 
 
-            7'b0100011: begin // Store instructions
+            OPCODE_STORE: begin // Store instructions
                 case (funct3)
-                    3'b000, 3'b001, 3'b010: begin // SB, SH, SW
+                    STORE_BYTE, STORE_HALF, STORE_WORD: begin
                         alu_src = 1'b1;
                         imm_src = 2'b10; // Select S-type offset
                         mem_write = 1'b1;

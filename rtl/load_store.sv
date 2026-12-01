@@ -8,14 +8,16 @@ module load_store (
     output logic [3:0]  byte_enable  // Store: byte enables
 );
 
+    import types::*;
+
     // read_data starts at the requested byte address, not an aligned word.
     always_comb begin
         case (funct3)
-            3'b000: load_data = {{24{read_data[7]}}, read_data[7:0]};   // LB
-            3'b001: load_data = {{16{read_data[15]}}, read_data[15:0]}; // LH
-            3'b010: load_data = read_data;                           // LW
-            3'b100: load_data = {24'b0, read_data[7:0]};              // LBU
-            3'b101: load_data = {16'b0, read_data[15:0]};             // LHU
+            LOAD_BYTE: load_data = {{24{read_data[7]}}, read_data[7:0]};
+            LOAD_HALF: load_data = {{16{read_data[15]}}, read_data[15:0]};
+            LOAD_WORD: load_data = read_data;
+            LOAD_BYTE_UNSIGNED: load_data = {24'b0, read_data[7:0]};
+            LOAD_HALF_UNSIGNED: load_data = {16'b0, read_data[15:0]};
             default: load_data = 32'b0;
         endcase
     end
@@ -26,9 +28,9 @@ module load_store (
         byte_enable = 4'b0000;
         if (mem_write) begin
             case (funct3)
-                3'b000: byte_enable = 4'b0001; // SB
-                3'b001: byte_enable = 4'b0011; // SH
-                3'b010: byte_enable = 4'b1111; // SW
+                STORE_BYTE: byte_enable = 4'b0001;
+                STORE_HALF: byte_enable = 4'b0011;
+                STORE_WORD: byte_enable = 4'b1111;
                 default: byte_enable = 4'b0000;
             endcase
         end
