@@ -1,15 +1,14 @@
 module load_store (
-    input  logic [2:0]  funct3,      // Both: selects size and load signedness
-    input  logic [31:0] read_data,   // Load: data coming from memory
-    input  logic [31:0] store_data,  // Store: data coming from register RD2
-    input  logic        mem_write,   // Store: enables a memory write
-    output logic [31:0] load_data,   // Load: formatted data to the result mux
-    output logic [31:0] write_data,  // Store: data going to memory
-    output logic [3:0]  byte_enable  // Store: selects which memory bytes to write
+    input  logic [2:0]  funct3,      // Load/store size and signedness
+    input  logic [31:0] read_data,   // Load: memory data
+    input  logic [31:0] store_data,  // Store: RD2
+    input  logic        mem_write,   // Store enable
+    output logic [31:0] load_data,   // Load: to result mux
+    output logic [31:0] write_data,  // Store: to memory
+    output logic [3:0]  byte_enable  // Store: byte enables
 );
 
-    // Memory returns bytes starting at the exact ALU address, so the
-    // requested byte/halfword is already in the lowest bits of read_data.
+    // read_data starts at the requested byte address, not an aligned word.
     always_comb begin
         case (funct3)
             3'b000: load_data = {{24{read_data[7]}}, read_data[7:0]};   // LB
@@ -22,15 +21,14 @@ module load_store (
     end
 
     always_comb begin
-        // Pass the register value through; memory writes only enabled bytes.
         // Enable bit i corresponds to mem[addr + i].
         write_data = store_data;
         byte_enable = 4'b0000;
         if (mem_write) begin
             case (funct3)
-                3'b000: byte_enable = 4'b0001; // SB: one byte
-                3'b001: byte_enable = 4'b0011; // SH: two bytes
-                3'b010: byte_enable = 4'b1111; // SW: four bytes
+                3'b000: byte_enable = 4'b0001; // SB
+                3'b001: byte_enable = 4'b0011; // SH
+                3'b010: byte_enable = 4'b1111; // SW
                 default: byte_enable = 4'b0000;
             endcase
         end

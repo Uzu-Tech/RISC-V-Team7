@@ -6,11 +6,15 @@ module control_unit (
     output logic alu_src,
     output logic [3:0] alu_ctrl,
     output logic [1:0] imm_src,
-    output logic pc_src
+    output logic pc_src,
+    output logic mem_write,
+    output logic result_src
 );
 
     always_comb begin : control_unit_logic
         // Default values
+        mem_write = 1'b0;//write to data memory set to 0
+        result_src = 1'b0; //register write defaults to ALU result
         reg_write = 1'b0; //disable register write by default
         alu_src = 1'b0; // use register value as second ALU operand by default
         alu_ctrl = 4'b0000; // default ALU operation (ADD)
@@ -33,6 +37,29 @@ module control_unit (
                     pc_src = ~eq; // select branch target address if not equal
                     alu_ctrl = 4'b0001; // set ALU control to perform subtraction for comparison - CHECK IF SUB is 0 or 1 or 2 or 3!!!!
                 end
+            end
+
+            7'b0000011: begin // Load instructions
+                case (funct3)
+                    3'b000, 3'b001, 3'b010, 3'b100, 3'b101: begin // LB, LH, LW, LBU, LHU
+                        reg_write = 1'b1;
+                        alu_src = 1'b1;
+                        result_src = 1'b1;
+                    end
+                    default: begin end
+                endcase
+            end
+
+
+            7'b0100011: begin // Store instructions
+                case (funct3)
+                    3'b000, 3'b001, 3'b010: begin // SB, SH, SW
+                        alu_src = 1'b1;
+                        imm_src = 2'b10; // Select S-type offset
+                        mem_write = 1'b1;
+                    end
+                    default: begin end
+                endcase
             end
 
             default: begin
