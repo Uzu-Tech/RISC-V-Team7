@@ -1,9 +1,10 @@
-import types::*;
-module sign_extend(
+module sign_extend
+    import types::*;
+(
     /* verilator lint_off UNUSEDSIGNAL */ // bits [19:12] and [6:0] are unused by these immediate layouts
     input  logic [31:0] curr_instr, //current instr has 12 bit Imms
     /* verilator lint_on UNUSEDSIGNAL */
-    input  logic [2:0] imm_src, // 000 = I-type, 001 = B-type, 010 = S-type, 011 = U-type, 100 = J-type
+    input  imm_type_t imm_src, // 000 = I-type, 001 = B-type, 010 = S-type, 011 = U-type, 100 = J-type
     output logic [31:0] sign_extended_imm //we want to sign extend 12 bit imm by 20 to make 32 bit imms
 );
 

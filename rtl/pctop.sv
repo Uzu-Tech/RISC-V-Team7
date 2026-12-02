@@ -1,28 +1,28 @@
-module pctop #(
-    parameter DATA_WIDTH = 32
-) (
-    input logic rst,
-    input logic clk,
-    input logic pcsrc,
-    input logic  [DATA_WIDTH-1:0] immOp,
-    output logic [DATA_WIDTH-1:0] PC
+module pctop
+    import types::*;
+(
+    input logic         rst, clk,
+    input pc_src_t      pc_src,
+    input logic [31:0]  imm, alu_out,
+    output logic [31:0] pc, pc_plus4
 );
-    logic [DATA_WIDTH-1:0] branch_PC;
-    logic [DATA_WIDTH-1:0] inc_PC;
-    logic [DATA_WIDTH-1:0] next_PC;
+    logic [31:0] next_PC;
 
-    assign inc_PC = PC + 32'd4;
-    assign branch_PC = PC + immOp;
-    assign next_PC = pcsrc ? branch_PC : inc_PC;
+    assign pc_plus4 = pc + 4;
 
-    pcreg #(
-        .DATA_WIDTH(DATA_WIDTH)
-    ) pcreg_1
-    (
+    always_comb begin
+        case (pc_src)
+            PC_OFFSET: next_PC = imm + pc;
+            PC_REG: next_PC = {alu_out[31:1], 1'b0}; // JALR requires bit 0 to be clear
+            default: next_PC = pc_plus4;
+        endcase
+    end
+
+    pcreg pcreg_1 (
         .clk (clk),
         .rst (rst),
         .next_pc (next_PC),
-        .pc (PC)
+        .pc (pc)
     );
 
 endmodule

@@ -20,13 +20,12 @@ To connect once those modules and the team's control signals are ready:
 
 This is an integration checklist, not new datapath implementation.
 */
-module top #(
-    parameter DATA_WIDTH = 32,
-    parameter ADDRESS_WIDTH = 5
-) (
+module top
+    import types::*;
+(
     input   logic clk,
     input   logic rst,
-    output  logic [DATA_WIDTH-1:0] a0    
+    output  logic [31:0] a0    
 );
 
     typedef struct packed {
@@ -38,14 +37,14 @@ module top #(
         logic [6:0]  opcode;
     } instruction_t;
 
-    logic [DATA_WIDTH-1:0] PC /*verilator public_flat_rd*/;
+    logic [31:0] PC /*verilator public_flat_rd*/;
     instruction_t instr;
-    logic [DATA_WIDTH-1:0] ImmOp;
-    logic [DATA_WIDTH-1:0] ALUout;
+    logic [31:0] ImmOp;
+    logic [31:0] ALUout;
 
-    logic [DATA_WIDTH-1:0]   ALUop1;
-    logic [DATA_WIDTH-1:0]   regOp2;
-    logic [DATA_WIDTH-1:0]   ALUop2;
+    logic [31:0]   ALUop1;
+    logic [31:0]   regOp2;
+    logic [31:0]   ALUop2;
     
     logic             RegWrite;
     logic [3:0]       ALUctrl;
@@ -54,7 +53,7 @@ module top #(
     logic             PCsrc;
     logic             EQ;
 
-    pctop #(.DATA_WIDTH(DATA_WIDTH)) u_pctop(
+    pctop u_pctop(
         .clk (clk),
         .rst (rst),
         .pcsrc (PCsrc),
@@ -84,11 +83,7 @@ module top #(
         .sign_extended_imm(ImmOp)
     );
 
-    regfile #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .ADDRESS_WIDTH(ADDRESS_WIDTH)
-    ) u_regfile
-    (
+    regfile u_regfile (
         .clk(clk),
         .read_addr1(instr.rs1),
         .read_addr2(instr.rs2),
@@ -103,7 +98,7 @@ module top #(
     assign ALUop2 = ALUsrc ? ImmOp : regOp2;
     assign EQ = (ALUop1 == regOp2);
 
-    alu #(.DATA_WIDTH(DATA_WIDTH)) u_alu(
+    alu u_alu(
         .ALU_Ctrl (ALUctrl),
         .ALU_op1 (ALUop1),
         .ALU_op2(ALUop2),

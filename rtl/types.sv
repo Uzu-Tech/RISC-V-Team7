@@ -1,4 +1,11 @@
 package types;
+    // Memory map
+    localparam logic [31:0] INSTR_BASE       = 32'hBFC0_0000;
+    localparam int          INSTR_ADDR_WIDTH = 12;   // 4 KiB
+    localparam int          DATA_ADDR_WIDTH  = 17;   // 128 KiB
+
+    localparam logic [31:0] NO_OP            = 32'h0000_0013; // addi x0, x0, 0
+
     typedef enum logic [3:0] {
         ALU_ADD  = 4'b0_000,
         ALU_SLL  = 4'b0_001,
@@ -32,28 +39,14 @@ package types;
 
     // funct3 for BRANCH
     typedef enum logic [2:0] {
-    BEQ  = 3'b000,
-    BNE  = 3'b001,
-    BLT  = 3'b100,
-    BGE  = 3'b101,
-    BLTU = 3'b110,
-    BGEU = 3'b111
-} branch_t;
+        BEQ  = 3'b000,
+        BNE  = 3'b001,
+        BLT  = 3'b100,
+        BGE  = 3'b101,
+        BLTU = 3'b110,
+        BGEU = 3'b111
+    } branch_t;
 //changed because default enum values didnt match correct risc-v encoding for last 4
-
-    typedef enum logic [2:0] {
-        LOAD_BYTE          = 3'b000,
-        LOAD_HALF          = 3'b001,
-        LOAD_WORD          = 3'b010,
-        LOAD_BYTE_UNSIGNED = 3'b100,
-        LOAD_HALF_UNSIGNED = 3'b101
-    } load_funct3_t;
-
-    typedef enum logic [2:0] {
-        STORE_BYTE = 3'b000,
-        STORE_HALF = 3'b001,
-        STORE_WORD = 3'b010
-    } store_funct3_t;
 
     // Memory access width
     typedef enum logic [1:0] {
@@ -68,7 +61,8 @@ package types;
     typedef enum logic [1:0] {
         PC_PLUS4,   // Next instruction
         PC_OFFSET,  // PC + imm
-        PC_REG      // rs1 + imm
+        PC_REG,     // rs1 + imm
+        PC_BRANCH
     } pc_src_t;
 
 
@@ -78,6 +72,7 @@ package types;
         RESULT_IMM    = 3'b010,
         RESULT_PC_IMM = 3'b011,
         RESULT_PC4    = 3'b100
-} result_src_t;
+    } result_src_t;
+
 
 endpackage
