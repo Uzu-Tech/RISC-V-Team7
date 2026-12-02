@@ -17,7 +17,11 @@ package types;
         OPCODE_OP_IMM = 7'b0010011,
         OPCODE_STORE  = 7'b0100011,
         OPCODE_OP     = 7'b0110011,
-        OPCODE_BRANCH = 7'b1100011
+        OPCODE_BRANCH = 7'b1100011,
+        OPCODE_LUI   = 7'b0110111,
+        OPCODE_AUIPC = 7'b0010111,
+        OPCODE_JALR = 7'b1100111,
+        OPCODE_JAL  = 7'b1101111
     } opcode_t;
 
     // funct3 for OP / OP-IMM
@@ -28,8 +32,14 @@ package types;
 
     // funct3 for BRANCH
     typedef enum logic [2:0] {
-        BEQ, BNE, BLT, BGE, BLTU, BGEU
-    } branch_t;
+    BEQ  = 3'b000,
+    BNE  = 3'b001,
+    BLT  = 3'b100,
+    BGE  = 3'b101,
+    BLTU = 3'b110,
+    BGEU = 3'b111
+} branch_t;
+//changed because default enum values didnt match correct risc-v encoding for last 4
 
     typedef enum logic [2:0] {
         LOAD_BYTE          = 3'b000,
@@ -60,5 +70,14 @@ package types;
         PC_OFFSET,  // PC + imm
         PC_REG      // rs1 + imm
     } pc_src_t;
+
+
+    typedef enum logic [2:0] {
+        RESULT_ALU    = 3'b000,
+        RESULT_MEM    = 3'b001,
+        RESULT_IMM    = 3'b010,
+        RESULT_PC_IMM = 3'b011,
+        RESULT_PC4    = 3'b100
+} result_src_t;
 
 endpackage
