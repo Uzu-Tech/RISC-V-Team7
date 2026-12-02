@@ -16,7 +16,7 @@ module top #(
         logic [6:0]  opcode;
     } instruction_t;
 
-    logic [DATA_WIDTH-1:0] PC;
+    logic [DATA_WIDTH-1:0] PC /*verilator public_flat_rd*/;
     instruction_t instr;
     logic [DATA_WIDTH-1:0] ImmOp;
     logic [DATA_WIDTH-1:0] ALUout;

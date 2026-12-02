@@ -7,7 +7,7 @@ module pcreg #(
     output logic [DATA_WIDTH-1:0] pc
 );
     always_ff @(posedge clk) begin 
-        if (rst) pc <= {DATA_WIDTH{1'b0}};
+        if (rst) pc <= 32'hBFC00000;
         else pc <= next_pc;
     end
 
