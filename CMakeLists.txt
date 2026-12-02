@@ -92,6 +92,10 @@ if(BUILD_TESTING)
     set(TESTBENCH_DIR "${CMAKE_SOURCE_DIR}/testbench")
     set(WAVES_DIR "${CMAKE_SOURCE_DIR}/build/waves")
     file(GLOB RTL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rtl/*.sv")
+    # Package must compile before modules that import it
+    list(REMOVE_ITEM RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
+    list(PREPEND RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
+    
     file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*.cpp")
     file(GLOB TESTBENCH_COMMON_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/src/*.cpp")
     file(GLOB TEST_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*")
