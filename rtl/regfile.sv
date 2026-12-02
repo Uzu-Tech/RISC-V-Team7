@@ -15,7 +15,7 @@ module regfile #(
     output logic [DATA_WIDTH-1:0]   read_data1,
     output logic [DATA_WIDTH-1:0]   read_data2,
 );
-    logic [DATA_WIDTH-1:0] registers [NUM_REGISTERS-1:0];
+    logic [DATA_WIDTH-1:0] registers [NUM_REGISTERS-1:0] /*verilator public_flat_rd*/;
 
     assign read_data1 = (read_addr1 != '0) ? registers[read_addr1] : '0;
     assign read_data2 = (read_addr2 != '0) ? registers[read_addr2] : '0;

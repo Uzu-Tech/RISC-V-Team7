@@ -2,50 +2,60 @@
 
 ## Build
 
-`build.py` automatically installs missing dependencies on Debian/Ubuntu using
-`apt-get` or on macOS using Homebrew. It may ask for administrator
-authentication. Use `--no-install` to disable this behavior. Other systems
-must provide CMake, Python 3, Verilator, a RISC-V GNU toolchain
-(`riscv64-unknown-elf-*`), and GoogleTest themselves.
-
-The recommended interface is `build.py`. It works from macOS, Linux, and
-Windows WSL because it uses Python to call CMake:
+Everything runs through `make`, which drives CMake. It works on Linux, macOS
+and Windows WSL.
 
 ```sh
-python3 build.py
+make deps      # one-off: install dependencies with apt-get or Homebrew
+make           # compile the program, build and run every testbench
 ```
 
-The default action is `all`: compile the default program and run every test.
-Other useful commands are:
+Other commands:
 
 ```text
-python3 build.py compile
-python3 build.py test
-python3 build.py test --test mux
-python3 build.py test --test top
-python3 build.py all --test mux
-python3 build.py compile --program testbench/c/return_5.c
-python3 build.py clean
+make test                                   build and run every testbench
+make test TEST=mux                          build and run one module's testbench
+make compile                                compile the program only
+make compile PROGRAM=testbench/c/return_5.c compile a different .c or .S program
+make clean                                  delete the build directory
 ```
 
-Use `py build.py` instead of `python3 build.py` on Windows if that is how
-Python is registered on your machine. Every action also accepts
-`--build-dir path/to/build`.
+`PROGRAM` defaults to `testbench/asm/program.S` and is remembered until you
+pass a different one. `BUILD=path` changes the build directory (default
+`build/`).
 
-The default program is `testbench/asm/program.S`. Use `--program` to compile
-any `.c`, `.s`, or `.S` file. The lower-level CMake interface remains
-available when needed:
+Dependencies: CMake ≥ 3.20, Verilator 5, GoogleTest, and a RISC-V GCC
+toolchain (`riscv64-unknown-elf-*` on Debian/Ubuntu, `riscv64-elf-*` on
+Homebrew — either is detected).
 
-```sh
-cmake -S . -B build -DBUILD_PROGRAM=ON -DBUILD_TESTING=ON
-cmake --build build --target program mux_test
-ctest --test-dir build --output-on-failure -R mux_test
+### Outputs
+
+- `rtl/program.hex` — instruction memory image loaded by `instr_mem` with `$readmemh`
+- `testbench/<program>.dis` — disassembly of the compiled program
+- `build/compile_commands.json` — compile database for clangd
+
+### Tests
+
+Each `testbench/tests/<module>_tb.cpp` is verilated with `<module>` as the top
+module and built as the target `<module>_test`. Every GoogleTest case is
+registered with CTest as `<module>.<Suite>.<Test>`, so you can also filter
+directly, e.g. `ctest --test-dir build -R top.`.
+
+### Testing a program on the CPU
+
+Every `testbench/asm/*.S` and `testbench/c/*.c` file is compiled to
+`build/programs/<name>.hex`. `instr_mem` loads the file named by the
+`+PROGRAM=<file>` plusarg (falling back to `rtl/program.hex`), so one test
+binary can run any program:
+
+```cpp
+TEST_F(CpuTestbench, AddiNegativeImmediate) {
+    auto& sim = load("addi_basic");   // testbench/asm/addi_basic.S
+    sim.run(10, [](std::size_t) {});
+    EXPECT_EQ(sim->a0, 3u);
+}
 ```
 
-Generated program files are placed in `build/`, except for the instruction
-memory image (`rtl/program.hex`), disassembly output, and test waveform output
-(`waveform.vcd`). The RISC-V conversion is implemented in the
-cross-platform standard-library helper
-`cmake/compile_riscv.py`. The older Bash wrapper remains available for direct
-use on Unix-like systems with
-`bash testbench/compile.sh testbench/asm/program.S`.
+To add one: drop a new `.S`/`.c` file in `testbench/asm` or `testbench/c`
+(names must be unique across both), add a `TEST_F` in
+`testbench/tests/top_tb.cpp`, and run `make test TEST=top`.

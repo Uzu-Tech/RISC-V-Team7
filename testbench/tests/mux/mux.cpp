@@ -20,8 +20,3 @@ TEST(MuxTestbench, SelectsInput1) {
     sim.eval();
     EXPECT_EQ(sim->out, 1u);
 }
-
-int main(int argc, char** argv) {
-    testing::InitGoogleTest(&argc, argv);
-    return RUN_ALL_TESTS();
-}

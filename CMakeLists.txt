@@ -1,97 +1,146 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.20...3.28)
 
 project(risc_v_team7 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-include(CTest)
+include(CTest)  # also defines the BUILD_TESTING option
 
-option(BUILD_PROGRAM "Build the RISC-V program image" ON)
-option(BUILD_TESTING "Build and register Verilator testbenches" ON)
-
-if(BUILD_PROGRAM)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    set(PROGRAM_SOURCE
-        "${CMAKE_SOURCE_DIR}/testbench/asm/program.S"
-        CACHE FILEPATH "RISC-V C or assembly program to convert to program.hex")
-    find_program(RISCV_GCC_EXECUTABLE riscv64-unknown-elf-gcc REQUIRED)
-    find_program(RISCV_AS_EXECUTABLE riscv64-unknown-elf-as REQUIRED)
-    find_program(RISCV_LD_EXECUTABLE riscv64-unknown-elf-ld REQUIRED)
-    find_program(RISCV_OBJCOPY_EXECUTABLE riscv64-unknown-elf-objcopy REQUIRED)
-    find_program(RISCV_OBJDUMP_EXECUTABLE riscv64-unknown-elf-objdump REQUIRED)
-    if(NOT EXISTS "${PROGRAM_SOURCE}")
-        message(FATAL_ERROR "PROGRAM_SOURCE does not exist: ${PROGRAM_SOURCE}")
-    endif()
-    get_filename_component(PROGRAM_NAME "${PROGRAM_SOURCE}" NAME_WE)
-    set(PROGRAM_HEX "${CMAKE_SOURCE_DIR}/rtl/program.hex")
-    set(PROGRAM_DIS "${CMAKE_SOURCE_DIR}/testbench/${PROGRAM_NAME}.dis")
-    add_custom_command(
-        OUTPUT "${PROGRAM_HEX}" "${PROGRAM_DIS}"
-        COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_SOURCE_DIR}/cmake/compile_riscv.py"
-            "${PROGRAM_SOURCE}"
-            "--output-dir" "${CMAKE_BINARY_DIR}"
-            "--hex-output" "${PROGRAM_HEX}"
-            "--dis-output" "${PROGRAM_DIS}"
-        DEPENDS "${PROGRAM_SOURCE}"
-            "${CMAKE_SOURCE_DIR}/cmake/compile_riscv.py"
-        VERBATIM
-        COMMENT "Building RISC-V program ${PROGRAM_NAME}")
-    add_custom_target(program DEPENDS "${PROGRAM_HEX}" "${PROGRAM_DIS}")
+# Debian/Ubuntu ship riscv64-unknown-elf-*, Homebrew ships riscv64-elf-*.
+find_program(RISCV_GCC NAMES riscv64-unknown-elf-gcc riscv64-elf-gcc)
+if(NOT RISCV_GCC)
+    message(FATAL_ERROR "RISC-V GCC toolchain not found. Run `make deps` to install it.")
 endif()
+get_filename_component(riscv_gcc_name "${RISCV_GCC}" NAME)
+string(REGEX REPLACE "gcc$" "" RISCV_PREFIX "${riscv_gcc_name}")
+find_program(RISCV_OBJCOPY "${RISCV_PREFIX}objcopy" REQUIRED)
+find_program(RISCV_OBJDUMP "${RISCV_PREFIX}objdump" REQUIRED)
 
+set(RISCV_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/testbench/runtime")
+
+set(RISCV_TEXT_BASE 0xBFC00000)
+set(RISCV_ELF_FLAGS
+    -march=rv32im -mabi=ilp32 -O0 -g -fno-builtin
+    -nostdlib -static -Wl,-Ttext=${RISCV_TEXT_BASE} -Wl,-e,${RISCV_TEXT_BASE})
+set(RISCV_HEX_FLAGS -O verilog -j .text --change-addresses=-${RISCV_TEXT_BASE})
+set(RISCV_DIS_FLAGS -f -d --source -m riscv)
+
+# Space-separated copies of the flag lists, for passing to C++ as strings.
+list(JOIN RISCV_ELF_FLAGS " " RISCV_ELF_FLAGS_STR)
+list(JOIN RISCV_HEX_FLAGS " " RISCV_HEX_FLAGS_STR)
+list(JOIN RISCV_DIS_FLAGS " " RISCV_DIS_FLAGS_STR)
+
+# Compile one .c/.S file to an ELF, then to a $readmemh hex image and a disassembly.
+# gcc handles both .c and .S; code is linked at address 0 with no C runtime.
+function(add_riscv_program source elf hex dis)
+    get_filename_component(name "${source}" NAME)
+
+    set(start "")
+    if(source MATCHES "\\.c$")
+        set(start "${RISCV_RUNTIME_DIR}/start.S")
+    endif()
+
+    add_custom_command(
+        OUTPUT "${elf}"
+        COMMAND "${RISCV_GCC}" ${RISCV_ELF_FLAGS}
+                -o "${elf}" ${start} "${source}" "${RISCV_RUNTIME_DIR}/halt.S"
+        DEPENDS "${source}" ${start} "${RISCV_RUNTIME_DIR}/halt.S"
+        VERBATIM
+        COMMENT "Compiling RISC-V program ${name}")
+    add_custom_command(
+        OUTPUT "${hex}" "${dis}"
+        # Hex addresses are written relative to RISCV_TEXT_BASE to match instr_mem's zero-based array.
+        COMMAND "${RISCV_OBJCOPY}" ${RISCV_HEX_FLAGS} "${elf}" "${hex}"
+        COMMAND "${RISCV_OBJDUMP}" ${RISCV_DIS_FLAGS} "${elf}" > "${dis}"
+        DEPENDS "${elf}"
+        COMMENT "Writing hex and disassembly for ${name}")
+endfunction()
+
+# Every program in testbench/asm and testbench/c -> build/programs/<name>/<name>.{elf,hex,dis},
+# so tests can load any of them with +PROGRAM=. Names must be unique across both folders
+# (and must not clash with inline programs from TestBench::build_program()).
+set(PROGRAM_DIR "${CMAKE_BINARY_DIR}/programs")
+file(GLOB ALL_PROGRAM_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/testbench/asm/*.S"
+    "${CMAKE_SOURCE_DIR}/testbench/asm/*.s"
+    "${CMAKE_SOURCE_DIR}/testbench/c/*.c")
+
+set(ALL_PROGRAM_HEXES "")
+foreach(source IN LISTS ALL_PROGRAM_SOURCES)
+    get_filename_component(name "${source}" NAME_WE)
+    set(out "${PROGRAM_DIR}/${name}/${name}")
+    file(MAKE_DIRECTORY "${PROGRAM_DIR}/${name}")
+    add_riscv_program("${source}" "${out}.elf" "${out}.hex" "${out}.dis")
+    list(APPEND ALL_PROGRAM_HEXES "${out}.hex")
+endforeach()
+add_custom_target(programs DEPENDS ${ALL_PROGRAM_HEXES})
+
+# ---------------------------------------------------------------------------
+# Verilator + GoogleTest testbenches
+# ---------------------------------------------------------------------------
 if(BUILD_TESTING)
-    find_program(VERILATOR_EXECUTABLE verilator REQUIRED)
-    find_package(GTest REQUIRED)
+    find_package(verilator 5 HINTS $ENV{VERILATOR_ROOT})
+    find_package(GTest)
+    if(NOT verilator_FOUND OR NOT GTest_FOUND)
+        message(FATAL_ERROR "Verilator 5 and GoogleTest are required. Run `make deps` to install them.")
+    endif()
+    find_package(Threads REQUIRED)
+    include(GoogleTest)
 
     set(TESTBENCH_DIR "${CMAKE_SOURCE_DIR}/testbench")
-    set(TEST_BUILD_DIR "${CMAKE_BINARY_DIR}/testbenches")
+    set(WAVES_DIR "${CMAKE_SOURCE_DIR}/build/waves")
     file(GLOB RTL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rtl/*.sv")
+    # Package must compile before modules that import it
     list(REMOVE_ITEM RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
     list(PREPEND RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
-    file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*_tb.cpp")
+    
+    file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*.cpp")
+    file(GLOB TESTBENCH_COMMON_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/src/*.cpp")
+    file(GLOB TEST_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*")
 
-    function(add_verilator_test source)
-        get_filename_component(source_name "${source}" NAME_WE)
-        string(REGEX REPLACE "_tb$" "" module "${source_name}")
+    set(TEST_TARGETS "")
+    foreach(dir IN LISTS TEST_MODULE_DIRS)
+        if(NOT IS_DIRECTORY "${dir}")
+            continue()               # skips test_bench.hpp etc.
+        endif()
+        get_filename_component(module "${dir}" NAME)   # folder name = RTL top module
+        file(GLOB sources CONFIGURE_DEPENDS "${dir}/*.cpp")
+        if(NOT sources)
+            continue()
+        endif()
+
         set(test_name "${module}_test")
-        set(mdir "${TEST_BUILD_DIR}/${test_name}")
-        set(executable "${mdir}/Vdut")
+        add_executable("${test_name}" ${sources})
+        target_include_directories("${test_name}" PRIVATE "${TESTBENCH_DIR}/tests/include" "${dir}")
+        target_link_libraries("${test_name}" PRIVATE GTest::gtest_main Threads::Threads)
+        verilate("${test_name}"
+            SOURCES ${RTL_SOURCES}
+            TOP_MODULE "${module}"
+            PREFIX Vdut
+            TRACE_FST
+            VERILATOR_ARGS --Wall -Wno-fatal -Wno-EOFNEWLINE)
 
-        add_custom_command(
-            OUTPUT "${executable}"
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "${mdir}"
-            COMMAND "${VERILATOR_EXECUTABLE}"
-                --cc --trace --Wall -Wno-fatal -Wno-EOFNEWLINE
-                --exe "${source}"
-                ${RTL_SOURCES}
-                --Mdir "${mdir}"
-                --prefix Vdut
-                --top-module "${module}"
-                --build
-                -o Vdut
-                -CFLAGS "-std=c++20 -I$<JOIN:$<TARGET_PROPERTY:GTest::gtest,INTERFACE_INCLUDE_DIRECTORIES>, -I>"
-                -LDFLAGS "$<TARGET_FILE:GTest::gtest_main>"
-                -LDFLAGS "$<TARGET_FILE:GTest::gtest>"
-                -LDFLAGS -pthread
-            DEPENDS
-                "${source}"
-                "${CMAKE_SOURCE_DIR}/testbench/tests/test_bench.hpp"
-                ${RTL_SOURCES}
-            VERBATIM
-            COMMENT "Building Verilator test ${test_name}")
+        add_dependencies("${test_name}" programs)
+        target_compile_definitions("${test_name}" PRIVATE
+            PROGRAM_DIR="${PROGRAM_DIR}"
+            RISCV_GCC="${RISCV_GCC}"
+            RISCV_OBJCOPY="${RISCV_OBJCOPY}"
+            RISCV_OBJDUMP="${RISCV_OBJDUMP}"
+            RISCV_ELF_FLAGS="${RISCV_ELF_FLAGS_STR}"
+            RISCV_HEX_FLAGS="${RISCV_HEX_FLAGS_STR}"
+            RISCV_DIS_FLAGS="${RISCV_DIS_FLAGS_STR}"
+            RISCV_HALT_SOURCE="${RISCV_RUNTIME_DIR}/halt.S"
+            WAVES_DIR="${WAVES_DIR}/${module}"
+        )
 
-        add_custom_target("${test_name}" DEPENDS "${executable}")
-        set(TEST_TARGETS "${TEST_TARGETS};${test_name}" PARENT_SCOPE)
-        add_test(
-            NAME "${test_name}"
-            COMMAND "${executable}"
+        # Register each gtest case as its own ctest entry, e.g. "top.CpuTestbench.CounterProgram".
+        gtest_discover_tests("${test_name}"
+            TEST_PREFIX "${module}."
             WORKING_DIRECTORY "${TESTBENCH_DIR}")
-    endfunction()
 
-    foreach(test_source IN LISTS TEST_SOURCES)
-        add_verilator_test("${test_source}")
+        list(APPEND TEST_TARGETS "${test_name}")
     endforeach()
     add_custom_target(tests DEPENDS ${TEST_TARGETS})
 endif()
