@@ -2,7 +2,8 @@
 
 #include <filesystem>
 #include <string>
-#include <format>
+#include <cstdlib>
+#include <stdexcept>
 #include <fstream>
 
 #ifdef PROGRAM_DIR
@@ -24,9 +25,8 @@ inline ProgramFiles program_files(const std::string& name) {
 inline std::string program_path(const std::string& name) {
     const auto hex = program_files(name).hex;
     if (!std::filesystem::exists(hex))
-        throw std::runtime_error(std::format(
-            "No program '{}' (expected {}). Add testbench/asm/{}.S or testbench/c/{}.c",
-            name, hex.string(), name, name));
+        throw std::runtime_error("No program '" + name + "' (expected " + hex.string() +
+            "). Add testbench/asm/" + name + ".S or testbench/c/" + name + ".c");
     return hex.string();
 }
 
@@ -38,19 +38,25 @@ inline std::string build_program(const std::string& name, const std::string& inl
 
     {
         std::ofstream out{files.src};
-        if (!out) throw std::runtime_error(std::format("Can't open {}", files.src.string()));
+        if (!out) throw std::runtime_error("Can't open " + files.src.string());
         out << ".text\n" << inline_asm;
     }  // closed (and flushed) before gcc reads it
 
     const auto run = [](const std::string& cmd) {
         if (std::system(cmd.c_str()) != 0) throw std::runtime_error("Failed: " + cmd);
     };
-    run(std::format("'{}' {} -o '{}' '{}' '{}'", RISCV_GCC, RISCV_ELF_FLAGS,
-                    files.elf.string(), files.src.string(), RISCV_HALT_SOURCE));
-    run(std::format("'{}' {} '{}' '{}'", RISCV_OBJCOPY, RISCV_HEX_FLAGS,
-                    files.elf.string(), files.hex.string()));
-    run(std::format("'{}' {} '{}' > '{}'", RISCV_OBJDUMP, RISCV_DIS_FLAGS,
-                    files.elf.string(), files.dis.string()));
+    const auto quote = [](const std::filesystem::path& path) {
+        std::string result = "'";
+        for (char ch : path.string()) {
+            if (ch == '\'') result += "'\\''";
+            else result += ch;
+        }
+        return result + "'";
+    };
+    run(quote(RISCV_GCC) + " " RISCV_ELF_FLAGS " -o " + quote(files.elf) + " " +
+        quote(files.src) + " " + quote(RISCV_HALT_SOURCE));
+    run(quote(RISCV_OBJCOPY) + " " RISCV_HEX_FLAGS " " + quote(files.elf) + " " + quote(files.hex));
+    run(quote(RISCV_OBJDUMP) + " " RISCV_DIS_FLAGS " " + quote(files.elf) + " > " + quote(files.dis));
 
     return files.hex.string();
 }

@@ -3,11 +3,11 @@ module branch_unit
 (
     input logic [31:0] rs1, rs2,
     input branch_t branch_type,
-    input pc_src_t  pc_src_in
+    input pc_src_t  pc_src_in,
     output pc_src_t pc_src_out
 );
 
-    logic cond;
+    logic taken;
 
     always_comb begin
         case (branch_type)
@@ -28,4 +28,4 @@ module branch_unit
             pc_src_out = pc_src_in;
     end
     
-endmodule;
+endmodule

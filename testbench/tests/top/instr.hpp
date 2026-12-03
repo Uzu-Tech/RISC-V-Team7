@@ -1,4 +1,3 @@
-#include <format>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -13,10 +12,6 @@ struct InstrCase {
     std::vector<Register> expected;
 };
 
-inline std::string hex32(std::int64_t v) {
-    return std::format("0x{:08X}", static_cast<std::uint32_t>(v));
-}
-
 inline void PrintTo(const InstrCase& instr_case, std::ostream* os) { *os << instr_case.name; }
 
 class InstrTest : public CpuTestbench,
@@ -25,12 +20,12 @@ protected:
     void run_case() {
         const InstrCase& c = GetParam();
 
-        std::string inital_asm{};
+        std::string initial_asm{};
         for (const auto& [reg_name, value] : c.init) {
-            inital_asm += std::format("li {}, {}\n", reg_name, hex32(value)); 
+            initial_asm += "li " + reg_name + ", " + hex32(static_cast<std::uint32_t>(value)) + "\n";
         }
 
-        load_cpu("instr_" + c.name, inital_asm + c.run);
+        load_cpu("instr_" + c.name, initial_asm + c.run);
         run_until_halt();
         EXPECT_REGS(c.expected);
     }

@@ -7,7 +7,6 @@
 #include <optional>
 #include <string>
 #include <concepts>
-#include <format>
 #include <gtest/gtest.h>
 #include <filesystem>
 
@@ -20,8 +19,7 @@ namespace TestBench {
 inline std::string default_trace_path() {
     const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
     if (!info) return {};
-    std::string name = std::format("{}.{}", info->test_suite_name(), info->name());
-    return std::format("{}/{}.fst", WAVES_DIR, name);
+    return std::string(WAVES_DIR "/") + info->test_suite_name() + "." + info->name() + ".fst";
 }
 
 struct Config {

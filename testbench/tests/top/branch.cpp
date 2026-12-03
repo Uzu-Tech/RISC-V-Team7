@@ -11,11 +11,9 @@ using Int32 = std::numeric_limits<std::int32_t>;  // min() = 0x80000000, max() =
 
 // Compares t0 with t1. a0 = 0 if the branch is taken (skipping `li a0, 1`), 1 if not.
 std::string branch(std::string_view op) {
-    return std::format("li a0, 0\n"
-                       "{} t0, t1, end\n"
-                       "li a0, 1\n"
-                       "end:\n",
-                       op);
+    return "li a0, 0\n" + std::string(op) + " t0, t1, end\n"
+           "li a0, 1\n"
+           "end:\n";
 }
 
 const std::vector<Register> TAKEN     = {{"a0", 0}};
