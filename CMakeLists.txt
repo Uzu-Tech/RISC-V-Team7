@@ -22,7 +22,7 @@ set(RISCV_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/testbench/runtime")
 
 set(RISCV_TEXT_BASE 0xBFC00000)
 set(RISCV_ELF_FLAGS
-    -march=rv32im -mabi=ilp32 -O0 -g -fno-builtin
+    -march=rv32i -mabi=ilp32 -O0 -g -fno-builtin
     -nostdlib -static -Wl,-Ttext=${RISCV_TEXT_BASE} -Wl,-e,${RISCV_TEXT_BASE})
 set(RISCV_HEX_FLAGS -O verilog -j .text --change-addresses=-${RISCV_TEXT_BASE})
 set(RISCV_DIS_FLAGS -f -d --source -m riscv)

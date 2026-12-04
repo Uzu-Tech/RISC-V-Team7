@@ -80,6 +80,7 @@ protected:
             : Program::program_path(name);
         
         sim_ = std::make_unique<TestBench::Simulator<Vdut>>(TestBench::Config{.program = program_path});
+        program_name_ = name;
         auto& sim = *sim_;
 
         sim->rst = 1;
@@ -91,12 +92,22 @@ protected:
 
     CpuView cpu() const { return CpuView(sim_->get()); }
 
+    std::uint32_t label_pc(const std::string& label) const {
+        return Program::symbol_address(program_name_, label);
+    }
+
     std::size_t run_until_halt(std::size_t max_cycles = MAX_CYCLES) {
         auto& sim = *sim_;
+        const auto halt_pc = label_pc("_halt_loop");
         auto last_pc = cpu().pc();
         for (std::size_t cycle = 0; cycle < max_cycles; cycle++) {
             sim.tick();
-            if (cpu().pc() == last_pc) return cycle;
+            if (cpu().pc() == last_pc) {
+                EXPECT_EQ(last_pc, halt_pc) << "CPU stopped at " << hex32(last_pc)
+                    << ", expected _halt_loop at " << hex32(halt_pc);
+                EXPECT_REG("t6", 1);
+                return cycle;
+            }
             last_pc = cpu().pc();
         }
 
@@ -139,5 +150,6 @@ protected:
     }
 
 private:
+    std::string program_name_;
     std::unique_ptr<TestBench::Simulator<Vdut>> sim_;
 };

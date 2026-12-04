@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <cstdint>
 #include <string>
 #include <cstdlib>
 #include <stdexcept>
@@ -28,6 +29,20 @@ inline std::string program_path(const std::string& name) {
         throw std::runtime_error("No program '" + name + "' (expected " + hex.string() +
             "). Add testbench/asm/" + name + ".S or testbench/c/" + name + ".c");
     return hex.string();
+}
+
+// objdump emits named text labels as "bfc00000 <label>:".
+inline std::uint32_t symbol_address(const std::string& name, const std::string& label) {
+    const auto path = program_files(name).dis;
+    std::ifstream dis(path);
+    if (!dis) throw std::runtime_error("Cannot read " + path.string());
+    const std::string suffix = " <" + label + ">:";
+    for (std::string line; std::getline(dis, line);) {
+        if (line.ends_with(suffix)) {
+            return static_cast<std::uint32_t>(std::stoul(line, nullptr, 16));
+        }
+    }
+    throw std::runtime_error("Missing label '" + label + "' in " + path.string());
 }
 
 // Assemble inline RISC-V assembly into build/programs/<name>/ and return the hex path.
