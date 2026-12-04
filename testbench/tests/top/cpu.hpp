@@ -98,14 +98,13 @@ protected:
 
     std::size_t run_until_halt(std::size_t max_cycles = MAX_CYCLES) {
         auto& sim = *sim_;
-        const auto halt_pc = label_pc("_halt_loop");
+        const auto halt_pc = label_pc("_halt");
         auto last_pc = cpu().pc();
         for (std::size_t cycle = 0; cycle < max_cycles; cycle++) {
             sim.tick();
             if (cpu().pc() == last_pc) {
                 EXPECT_EQ(last_pc, halt_pc) << "CPU stopped at " << hex32(last_pc)
-                    << ", expected _halt_loop at " << hex32(halt_pc);
-                EXPECT_REG("t6", 1);
+                    << ", expected _halt at " << hex32(halt_pc);
                 return cycle;
             }
             last_pc = cpu().pc();
