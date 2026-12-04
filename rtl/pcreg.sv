@@ -1,13 +1,13 @@
-module pcreg #(
-    parameter DATA_WIDTH = 32
-) (
-    input logic clk,
-    input logic rst,
-    input logic [DATA_WIDTH-1:0] next_pc,
-    output logic [DATA_WIDTH-1:0] pc
+module pcreg
+    import types::*;
+(
+    input logic         clk,
+    input logic         rst,
+    input logic [31:0]  next_pc,
+    output logic [31:0] pc
 );
-    always_ff @(posedge clk) begin 
-        if (rst) pc <= {DATA_WIDTH{1'b0}};
+    always_ff @(posedge clk) begin
+        if (rst) pc <= INSTR_BASE;
         else pc <= next_pc;
     end
 

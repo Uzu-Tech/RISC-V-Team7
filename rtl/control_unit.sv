@@ -1,47 +1,94 @@
-module control_unit (
-    input   logic [6:0]  opcode,
-    input   logic [2:0] funct3,
-    input   logic eq,
-    output logic reg_write,
-    output logic alu_src,
-    output logic [3:0] alu_ctrl,
-    output logic [1:0] imm_src,
-    output logic pc_src
-);
+module control_unit
+    import types::*;
+(
+    input   logic [6:0]     opcode,
+    input   logic [2:0]     funct3,
+    input   logic           funct7b5, //only bit 5 of funct7 needed
+    output  logic           reg_write,
+    output  imm_type_t      imm_src,
+    output  logic           alu_src,
+    output  alu_ctrl_t      alu_ctrl,
+    output  logic           mem_write,
+    output  pc_src_t        pc_src,
+    output  result_src_t    result_src,
+    output  mem_size_t      mem_size,
+    output  logic           mem_signed
 
+);
     always_comb begin : control_unit_logic
-        // Default values
-        reg_write = 1'b0; //disable register write by default
-        alu_src = 1'b0; // use register value as second ALU operand by default
-        alu_ctrl = 4'b0000; // default ALU operation (ADD)
-        imm_src = 2'b00; // I-type immediate by default
-        pc_src = 1'b0; // select squaential next PC
+
+     //default values
+        reg_write = 1'b0;
+        alu_src = 1'b0;
+        alu_ctrl = ALU_ADD;
+        imm_src = IMM_I;
+        pc_src = PC_PLUS4;
+        mem_write = 1'b0;
+        result_src = RESULT_ALU;
+        mem_size = WORD;
+        mem_signed = 1'b0;
 
         case (opcode)
-            7'b0010011: begin // I-type - OP-IMM family: register–immediate ALU instructions
-                if (funct3 == 3'b000) begin 
-                    //ADDI: we override the two required outputs
-                    reg_write = 1'b1; // enable register write
-                    alu_src = 1'b1; // use immediate value as second ALU operand
-                end
+            OPCODE_OP_IMM: begin // I-type ALU: ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI
+                reg_write = 1'b1;
+                alu_src = 1'b1;
+                // so it only selects the alternate op for SRAI (There is no SUBI just ADDI).
+                alu_ctrl = alu_ctrl_t'({funct7b5 && funct3 == FUNCT3_SRL_SRA, funct3});
             end
 
-            7'b1100011: begin // B-type - Branch instructions - branch if not equal (BNE)
-                if (funct3 == 3'b001) begin //BNE
-                    //BNE: override the two required outputs
-                    imm_src = 2'b01; // use B-type immediate value as second ALU operand
-                    pc_src = ~eq; // select branch target address if not equal
-                    alu_ctrl = 4'b0001; // set ALU control to perform subtraction for comparison - CHECK IF SUB is 0 or 1 or 2 or 3!!!!
-                end
+            OPCODE_OP: begin // R-type ALU: funct7b5 selects SUB / SRA
+                reg_write = 1'b1;
+                alu_ctrl = alu_ctrl_t'({funct7b5, funct3});
             end
 
-            default: begin
-                reg_write = 1'b0;
-                alu_src = 1'b0;
-                alu_ctrl = 4'b0000;
-                imm_src = 2'b00;
-                pc_src = 1'b0;
+            OPCODE_BRANCH: begin // B-type: branch_unit compares rs1/rs2 using funct3
+                imm_src = IMM_B;
+                pc_src = PC_BRANCH;
             end
+
+            OPCODE_LOAD: begin // funct3[1:0] = size, funct3[2] = unsigned
+                reg_write = 1'b1;
+                alu_src = 1'b1;
+                result_src = RESULT_MEM;
+                mem_size = mem_size_t'(funct3[1:0]);
+                mem_signed = ~funct3[2];
+            end
+
+            OPCODE_STORE: begin // funct3[1:0] = size
+                alu_src = 1'b1;
+                imm_src = IMM_S;
+                mem_write = 1'b1;
+                mem_size = mem_size_t'(funct3[1:0]);
+            end
+
+            OPCODE_LUI: begin // U-type: Load Upper Immediate
+                reg_write = 1'b1;
+                imm_src = IMM_U;
+                result_src = RESULT_IMM;
+            end
+
+            OPCODE_AUIPC: begin // U-type: Add Upper Immediate to PC
+                reg_write = 1'b1;
+                imm_src = IMM_U;
+                result_src = RESULT_PC_IMM;
+            end
+
+            OPCODE_JAL: begin // J-type: Jump and Link
+                reg_write = 1'b1;
+                imm_src = IMM_J;
+                result_src = RESULT_PC4;
+                pc_src = PC_OFFSET;
+            end
+
+            OPCODE_JALR: begin // I-type: Jump and Link Register
+                reg_write = 1'b1;
+                imm_src = IMM_I;
+                alu_src = 1'b1;
+                result_src = RESULT_PC4;
+                pc_src = PC_REG;
+            end
+
+            default: begin end
         endcase
     end
 

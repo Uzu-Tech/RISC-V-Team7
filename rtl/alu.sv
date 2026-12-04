@@ -1,38 +1,28 @@
-module alu #(
-    parameter int DATA_WIDTH = 32
-) (
-    input  logic [3:0]              ALU_Ctrl,
-    input  logic [DATA_WIDTH-1:0]  ALU_op1,
-    input  logic [DATA_WIDTH-1:0]  ALU_op2,
-    output logic [DATA_WIDTH-1:0]  ALU_out
+module alu
+    import types::*;
+(
+    input  logic [3:0]  ALU_Ctrl, // {alt, funct3}, see types.sv
+    input  logic [31:0] ALU_op1,
+    input  logic [31:0] ALU_op2,
+    output logic [31:0] ALU_out
 );
 
-    typedef enum logic [3:0] {
-        ALU_ADD,
-        ALU_SUB,
-        ALU_AND,
-        ALU_OR,
-        ALU_XOR,
-        ALU_SLL,
-        ALU_SRL,
-        ALU_SRA,
-        ALU_SLT,
-        ALU_SLTU
-    } alu_ctrl_t;
+    logic [4:0] shamt; // bottom 5 bits are the actual shift amount in RV32I
+    assign shamt = ALU_op2[4:0];
 
     always_comb begin
         case (alu_ctrl_t'(ALU_Ctrl))
-            ALU_ADD:  ALU_out = ALU_op1 + ALU_op2;
-            ALU_SUB:  ALU_out = ALU_op1 - ALU_op2;
-            ALU_AND:  ALU_out = ALU_op1 & ALU_op2;
-            ALU_OR:   ALU_out = ALU_op1 | ALU_op2;
-            ALU_XOR:  ALU_out = ALU_op1 ^ ALU_op2;
-            ALU_SLL:  ALU_out = ALU_op1 << ALU_op2;
-            ALU_SRL:  ALU_out = ALU_op1 >> ALU_op2;
-            ALU_SRA:  ALU_out = $signed(ALU_op1) >>> ALU_op2;
-            ALU_SLT:  ALU_out = ($signed(ALU_op1) < $signed(ALU_op2)) ? 1 : 0;
-            ALU_SLTU: ALU_out = (ALU_op1 < ALU_op2) ? 1 : 0;
-            default:  ALU_out = '0;
+            ALU_ADD:    ALU_out = ALU_op1 + ALU_op2;
+            ALU_SUB:    ALU_out = ALU_op1 - ALU_op2;
+            ALU_SLL:    ALU_out = ALU_op1 << shamt;
+            ALU_SLT:    ALU_out = {31'b0, $signed(ALU_op1) < $signed(ALU_op2)};
+            ALU_SLTU:   ALU_out = {31'b0, ALU_op1 < ALU_op2};
+            ALU_XOR:    ALU_out = ALU_op1 ^ ALU_op2;
+            ALU_SRL:    ALU_out = ALU_op1 >> shamt;
+            ALU_SRA:    ALU_out = $signed(ALU_op1) >>> shamt;
+            ALU_OR:     ALU_out = ALU_op1 | ALU_op2;
+            ALU_AND:    ALU_out = ALU_op1 & ALU_op2;
+            default:    ALU_out = '0;
         endcase
     end
 

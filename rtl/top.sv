@@ -1,10 +1,8 @@
-module top #(
-    parameter DATA_WIDTH = 32,
-    parameter ADDRESS_WIDTH = 5
-) (
+module top
+    import types::*;
+(
     input   logic clk,
     input   logic rst,
-    output  logic [DATA_WIDTH-1:0] a0    
 );
 
     typedef struct packed {
@@ -16,28 +14,52 @@ module top #(
         logic [6:0]  opcode;
     } instruction_t;
 
-    logic [DATA_WIDTH-1:0] PC;
-    instruction_t instr;
-    logic [DATA_WIDTH-1:0] ImmOp;
-    logic [DATA_WIDTH-1:0] ALUout;
+    logic [31:0] PC /*verilator public_flat_rd*/;
+    logic [31:0] PCPlus4;
+    logic [31:0] PCPlusImm;
+    logic [31:0] nextPC;
+    pc_src_t PCsrc;
+    pc_src_t decodedPCsrc;
 
-    logic [DATA_WIDTH-1:0]   ALUop1;
-    logic [DATA_WIDTH-1:0]   regOp2;
-    logic [DATA_WIDTH-1:0]   ALUop2;
+    instruction_t instr;
+    logic [31:0] ImmOp;
+    logic [31:0] ALUout;
+
+    logic [31:0]   ALUop1;
+    logic [31:0]   regOp2;
+    logic [31:0]   ALUop2;
     
     logic             RegWrite;
     logic [3:0]       ALUctrl;
     logic             ALUsrc;
-    logic [1:0]       ImmSrc;
-    logic             PCsrc;
-    logic             EQ;
+    imm_type_t        ImmSrc;
+    result_src_t      ResultSrc;
+    logic             MemWrite;
+    mem_size_t        MemSize;
+    logic             MemSigned;
 
-    pctop #(.DATA_WIDTH(DATA_WIDTH)) u_pctop(
-        .clk (clk),
-        .rst (rst),
-        .pcsrc (PCsrc),
-        .immOp (ImmOp),
-        .PC (PC)
+    logic [31:0] memReadData;
+    logic [31:0] memWriteData;
+    logic [3:0]  memByteEnable;
+    logic [31:0] loadData;
+    logic [31:0] writebackData;
+
+    assign PCPlus4 = PC + 32'd4;
+    assign PCPlusImm = PC + ImmOp;
+
+    always_comb begin
+        case (PCsrc)
+            PC_OFFSET: nextPC = PCPlusImm;
+            PC_REG:    nextPC = {ALUout[31:1], 1'b0};
+            default:   nextPC = PCPlus4;
+        endcase
+    end
+
+    pcreg u_pcreg (
+        .clk      (clk),
+        .rst      (rst),
+        .next_pc  (nextPC),
+        .pc       (PC)
     );
 
     instr_mem u_instr_mem(
@@ -48,12 +70,24 @@ module top #(
     control_unit u_control_unit(
         .opcode (instr.opcode),
         .funct3 (instr.funct3),
-        .eq(EQ),
+        .funct7b5(instr.funct7[5]),
         .reg_write(RegWrite),
         .alu_src(ALUsrc),
         .alu_ctrl(ALUctrl),
         .imm_src(ImmSrc),
-        .pc_src (PCsrc)
+        .pc_src(decodedPCsrc),
+        .result_src(ResultSrc),
+        .mem_write(MemWrite),
+        .mem_size(MemSize),
+        .mem_signed(MemSigned)
+    );
+
+    branch_unit u_branch_unit (
+        .rs1         (ALUop1),
+        .rs2         (regOp2),
+        .branch_type (branch_t'(instr.funct3)),
+        .pc_src_in   (decodedPCsrc),
+        .pc_src_out  (PCsrc)
     );
 
     sign_extend u_sign_ext (
@@ -62,31 +96,54 @@ module top #(
         .sign_extended_imm(ImmOp)
     );
 
-    regfile #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .ADDRESS_WIDTH(ADDRESS_WIDTH)
-    ) u_regfile
-    (
+    regfile u_regfile (
         .clk(clk),
         .read_addr1(instr.rs1),
         .read_addr2(instr.rs2),
         .write_addr(instr.rd),
         .write_en(RegWrite),
-        .write_data(ALUout),
+        .write_data(writebackData),
         .read_data1(ALUop1),
-        .read_data2(regOp2),
-        .a0(a0)
+        .read_data2(regOp2)
     );
 
     assign ALUop2 = ALUsrc ? ImmOp : regOp2;
-    assign EQ = (ALUop1 == regOp2);
 
-    alu #(.DATA_WIDTH(DATA_WIDTH)) u_alu(
+    alu u_alu(
         .ALU_Ctrl (ALUctrl),
         .ALU_op1 (ALUop1),
         .ALU_op2(ALUop2),
         .ALU_out (ALUout)
     );
+
+    data_mem u_data_mem (
+        .clk         (clk),
+        .byte_enable (memByteEnable),
+        .addr        (ALUout),
+        .write_data  (memWriteData),
+        .read_data   (memReadData)
+    );
+
+    load_store u_load_store (
+        .mem_size    (MemSize),
+        .mem_signed  (MemSigned),
+        .read_data   (memReadData),
+        .store_data  (regOp2),
+        .mem_write   (MemWrite),
+        .load_data   (loadData),
+        .write_data  (memWriteData),
+        .byte_enable (memByteEnable)
+    );
+
+    always_comb begin
+        case (ResultSrc)
+            RESULT_MEM:    writebackData = loadData;
+            RESULT_PC4:    writebackData = PCPlus4;
+            RESULT_IMM:    writebackData = ImmOp;
+            RESULT_PC_IMM: writebackData = PCPlusImm;
+            default:       writebackData = ALUout;
+        endcase
+    end
 
 endmodule
 
