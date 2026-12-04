@@ -2,4 +2,6 @@
     .globl _halt
 _halt:
     li   t6, 1
-1:  bne  t6, zero, 1b
+    .globl _halt_loop
+_halt_loop:
+    bne  t6, zero, _halt_loop

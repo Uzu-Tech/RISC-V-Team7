@@ -1,31 +1,8 @@
-/*
-COURSEWORK OUTLINE - storage integration (coordinate with the team)
-
-The three storage modules live in instr_mem.sv, data_mem.sv, and regfile.sv.
-Their connections belong here; existing code below is retained unchanged.
-
-To connect once those modules and the team's control signals are ready:
-  1. Keep PC -> instruction memory -> instruction decoding.
-  2. Add a data_mem instance: ALU result -> memory address, register-file rs2
-     (regOp2) -> store data, control-unit store enable -> memory write enable.
-  3. Route load data into a writeback selection alongside the ALU result and
-     the jump return address. Feed the selected value to regfile.write_data;
-     the current connection below always writes ALUout.
-  4. Coordinate load/store controls and writeback selection with the control
-     unit owner; ensure stores do not write a destination register.
-  5. Coordinate PC reset/linker address with the instruction-memory mapping.
-  6. For compatibility with the supplied coursework testbench, the top-level
-     interface needs clk, rst, trigger inputs and a 32-bit a0 output. The
-     current interface below does not yet include trigger.
-
-This is an integration checklist, not new datapath implementation.
-*/
 module top
     import types::*;
 (
     input   logic clk,
     input   logic rst,
-    output  logic [31:0] a0    
 );
 
     typedef struct packed {
@@ -38,6 +15,12 @@ module top
     } instruction_t;
 
     logic [31:0] PC /*verilator public_flat_rd*/;
+    logic [31:0] PCPlus4;
+    logic [31:0] PCPlusImm;
+    logic [31:0] nextPC;
+    pc_src_t PCsrc;
+    pc_src_t decodedPCsrc;
+
     instruction_t instr;
     logic [31:0] ImmOp;
     logic [31:0] ALUout;
@@ -49,16 +32,34 @@ module top
     logic             RegWrite;
     logic [3:0]       ALUctrl;
     logic             ALUsrc;
-    logic [1:0]       ImmSrc;
-    logic             PCsrc;
-    logic             EQ;
+    imm_type_t        ImmSrc;
+    result_src_t      ResultSrc;
+    logic             MemWrite;
+    mem_size_t        MemSize;
+    logic             MemSigned;
 
-    pctop u_pctop(
-        .clk (clk),
-        .rst (rst),
-        .pcsrc (PCsrc),
-        .immOp (ImmOp),
-        .PC (PC)
+    logic [31:0] memReadData;
+    logic [31:0] memWriteData;
+    logic [3:0]  memByteEnable;
+    logic [31:0] loadData;
+    logic [31:0] writebackData;
+
+    assign PCPlus4 = PC + 32'd4;
+    assign PCPlusImm = PC + ImmOp;
+
+    always_comb begin
+        case (PCsrc)
+            PC_OFFSET: nextPC = PCPlusImm;
+            PC_REG:    nextPC = {ALUout[31:1], 1'b0};
+            default:   nextPC = PCPlus4;
+        endcase
+    end
+
+    pcreg u_pcreg (
+        .clk      (clk),
+        .rst      (rst),
+        .next_pc  (nextPC),
+        .pc       (PC)
     );
 
     instr_mem u_instr_mem(
@@ -69,12 +70,24 @@ module top
     control_unit u_control_unit(
         .opcode (instr.opcode),
         .funct3 (instr.funct3),
-        .eq(EQ),
+        .funct7b5(instr.funct7[5]),
         .reg_write(RegWrite),
         .alu_src(ALUsrc),
         .alu_ctrl(ALUctrl),
         .imm_src(ImmSrc),
-        .pc_src (PCsrc)
+        .pc_src(decodedPCsrc),
+        .result_src(ResultSrc),
+        .mem_write(MemWrite),
+        .mem_size(MemSize),
+        .mem_signed(MemSigned)
+    );
+
+    branch_unit u_branch_unit (
+        .rs1         (ALUop1),
+        .rs2         (regOp2),
+        .branch_type (branch_t'(instr.funct3)),
+        .pc_src_in   (decodedPCsrc),
+        .pc_src_out  (PCsrc)
     );
 
     sign_extend u_sign_ext (
@@ -89,14 +102,12 @@ module top
         .read_addr2(instr.rs2),
         .write_addr(instr.rd),
         .write_en(RegWrite),
-        .write_data(ALUout),
+        .write_data(writebackData),
         .read_data1(ALUop1),
-        .read_data2(regOp2),
-        .a0(a0)
+        .read_data2(regOp2)
     );
 
     assign ALUop2 = ALUsrc ? ImmOp : regOp2;
-    assign EQ = (ALUop1 == regOp2);
 
     alu u_alu(
         .ALU_Ctrl (ALUctrl),
@@ -104,6 +115,35 @@ module top
         .ALU_op2(ALUop2),
         .ALU_out (ALUout)
     );
+
+    data_mem u_data_mem (
+        .clk         (clk),
+        .byte_enable (memByteEnable),
+        .addr        (ALUout),
+        .write_data  (memWriteData),
+        .read_data   (memReadData)
+    );
+
+    load_store u_load_store (
+        .mem_size    (MemSize),
+        .mem_signed  (MemSigned),
+        .read_data   (memReadData),
+        .store_data  (regOp2),
+        .mem_write   (MemWrite),
+        .load_data   (loadData),
+        .write_data  (memWriteData),
+        .byte_enable (memByteEnable)
+    );
+
+    always_comb begin
+        case (ResultSrc)
+            RESULT_MEM:    writebackData = loadData;
+            RESULT_PC4:    writebackData = PCPlus4;
+            RESULT_IMM:    writebackData = ImmOp;
+            RESULT_PC_IMM: writebackData = PCPlusImm;
+            default:       writebackData = ALUout;
+        endcase
+    end
 
 endmodule
 

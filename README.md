@@ -14,7 +14,7 @@ Other commands:
 
 ```text
 make test                                   build and run every testbench
-make test TEST=mux                          build and run one module's testbench
+make test TEST=top                          build and run one module's testbench
 make compile                                compile the program only
 make compile PROGRAM=testbench/c/return_5.c compile a different .c or .S program
 make clean                                  delete the build directory
@@ -27,6 +27,20 @@ pass a different one. `BUILD=path` changes the build directory (default
 Dependencies: CMake ≥ 3.20, Verilator 5, GoogleTest, and a RISC-V GCC
 toolchain (`riscv64-unknown-elf-*` on Debian/Ubuntu, `riscv64-elf-*` on
 Homebrew — either is detected).
+
+Build the testbenches with a native C++ compiler. CMake finds the RISC-V
+cross-compiler separately for the firmware. If the build cache points at the
+cross-compiler, configure a fresh build directory:
+
+```sh
+CXX=g++ make BUILD=build/native-tests
+```
+
+If your package manager supplies Verilator 4, install Verilator 5 and set
+`VERILATOR_ROOT` to the directory containing its `verilator-config.cmake`
+before running CMake. For an extracted package, pass
+`-DVERILATOR_BIN=/path/to/verilator_bin` on the initial CMake configure if
+the binary is outside the default search paths.
 
 ### Outputs
 
