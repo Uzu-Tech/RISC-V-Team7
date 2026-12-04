@@ -77,9 +77,7 @@ foreach(source IN LISTS ALL_PROGRAM_SOURCES)
 endforeach()
 add_custom_target(programs DEPENDS ${ALL_PROGRAM_HEXES})
 
-# ---------------------------------------------------------------------------
 # Verilator + GoogleTest testbenches
-# ---------------------------------------------------------------------------
 if(BUILD_TESTING)
     find_package(verilator 5 HINTS $ENV{VERILATOR_ROOT})
     find_package(GTest)
