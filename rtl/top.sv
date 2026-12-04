@@ -24,6 +24,7 @@ module top
     instruction_t instr;
     logic [31:0] ImmOp;
     logic [31:0] ALUout;
+    logic [31:0] gprodResult, matvecResult;
 
     logic [31:0]   ALUop1;
     logic [31:0]   regOp2;
@@ -70,7 +71,7 @@ module top
     control_unit u_control_unit(
         .opcode (instr.opcode),
         .funct3 (instr.funct3),
-        .funct7b5(instr.funct7[5]),
+        .funct7 (instr.funct7),
         .reg_write(RegWrite),
         .alu_src(ALUsrc),
         .alu_ctrl(ALUctrl),
@@ -116,6 +117,18 @@ module top
         .ALU_out (ALUout)
     );
 
+    gprod2 u_gprod2 (
+        .rs1    (ALUop1[15:0]),
+        .rs2    (regOp2[15:0]),
+        .result (gprodResult)
+    );
+
+    matvec2 u_matvec2 (
+        .rs1    (ALUop1),
+        .rs2    (regOp2),
+        .result (matvecResult)
+    );
+
     data_mem u_data_mem (
         .clk         (clk),
         .byte_enable (memByteEnable),
@@ -141,6 +154,8 @@ module top
             RESULT_PC4:    writebackData = PCPlus4;
             RESULT_IMM:    writebackData = ImmOp;
             RESULT_PC_IMM: writebackData = PCPlusImm;
+            RESULT_GPROD2: writebackData = gprodResult;
+            RESULT_MATVEC2: writebackData = matvecResult;
             default:       writebackData = ALUout;
         endcase
     end

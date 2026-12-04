@@ -7,7 +7,7 @@ module data_mem
     input  logic [31:0] write_data,
     output logic [31:0] read_data
 );
-    logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1];
+    logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1] /*verilator public_flat_rw*/;
 
     always_ff @(posedge clk) begin
         if (byte_enable[0]) mem[addr]     <= write_data[7:0];

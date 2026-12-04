@@ -3,7 +3,7 @@ module control_unit
 (
     input   logic [6:0]     opcode,
     input   logic [2:0]     funct3,
-    input   logic           funct7b5, //only bit 5 of funct7 needed
+    input   logic [6:0]     funct7,
     output  logic           reg_write,
     output  imm_type_t      imm_src,
     output  logic           alu_src,
@@ -29,16 +29,29 @@ module control_unit
         mem_signed = 1'b0;
 
         case (opcode)
-            OPCODE_OP_IMM: begin // I-type ALU: ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI
+            OPCODE_OP_IMM: begin
                 reg_write = 1'b1;
                 alu_src = 1'b1;
-                // so it only selects the alternate op for SRAI (There is no SUBI just ADDI).
-                alu_ctrl = alu_ctrl_t'({funct7b5 && funct3 == FUNCT3_SRL_SRA, funct3});
+                alu_ctrl = alu_ctrl_t'({funct7[5] && funct3 == FUNCT3_SRL_SRA, funct3});
             end
 
-            OPCODE_OP: begin // R-type ALU: funct7b5 selects SUB / SRA
+            OPCODE_OP: begin
                 reg_write = 1'b1;
-                alu_ctrl = alu_ctrl_t'({funct7b5, funct3});
+                alu_ctrl = alu_ctrl_t'({funct7[5], funct3});
+            end
+
+            OPCODE_CUSTOM_0: begin
+                case ({funct7, funct3})
+                    10'b0000000_000: begin
+                        reg_write = 1'b1;
+                        result_src = RESULT_GPROD2;
+                    end
+                    10'b0000000_001: begin
+                        reg_write = 1'b1;
+                        result_src = RESULT_MATVEC2;
+                    end
+                    default: begin end
+                endcase
             end
 
             OPCODE_BRANCH: begin // B-type: branch_unit compares rs1/rs2 using funct3

@@ -14,7 +14,7 @@ TEST    ?=
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure compile test deps clean
+.PHONY: all configure compile test benchmark deps clean
 
 all: test
 
@@ -27,6 +27,10 @@ compile: configure
 test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
 	ctest --test-dir "$(BUILD)" --output-on-failure $(if $(TEST),-R '^$(TEST)\.')
+
+benchmark: configure
+	+cmake --build "$(BUILD)" --target top_test
+	ctest --test-dir "$(BUILD)" --verbose -R '^top\.StockFeatures\.IstanbulReturns$$'
 
 deps:
 ifneq ($(shell command -v apt-get),)

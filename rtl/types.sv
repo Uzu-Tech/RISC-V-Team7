@@ -21,6 +21,7 @@ package types;
 
     typedef enum logic [6:0] {
         OPCODE_LOAD   = 7'b0000011,
+        OPCODE_CUSTOM_0 = 7'b0001011,
         OPCODE_OP_IMM = 7'b0010011,
         OPCODE_STORE  = 7'b0100011,
         OPCODE_OP     = 7'b0110011,
@@ -71,7 +72,9 @@ package types;
         RESULT_MEM    = 3'b001,
         RESULT_IMM    = 3'b010,
         RESULT_PC_IMM = 3'b011,
-        RESULT_PC4    = 3'b100
+        RESULT_PC4    = 3'b100,
+        RESULT_GPROD2 = 3'b101,
+        RESULT_MATVEC2 = 3'b110
     } result_src_t;
 
 

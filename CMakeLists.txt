@@ -111,6 +111,10 @@ if(BUILD_TESTING)
 
         set(test_name "${module}_test")
         add_executable("${test_name}" ${sources})
+        if(module STREQUAL "top")
+            target_compile_definitions("${test_name}" PRIVATE
+                STOCK_FIXTURE="${CMAKE_SOURCE_DIR}/data/uci_ga_matvec_inputs.csv")
+        endif()
         target_include_directories("${test_name}" PRIVATE "${TESTBENCH_DIR}/tests/include" "${dir}")
         target_link_libraries("${test_name}" PRIVATE GTest::gtest_main Threads::Threads)
         verilate("${test_name}"
