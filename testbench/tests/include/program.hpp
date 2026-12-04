@@ -46,7 +46,7 @@ inline std::uint32_t symbol_address(const std::string& name, const std::string& 
 }
 
 // Assemble inline RISC-V assembly into build/programs/<name>/ and return the hex path.
-// A halt loop is appended (clobbers t6). Use a name that no testbench/asm or testbench/c file has.
+// A halt loop is appended. Use a name that no testbench/asm or testbench/c file has.
 inline std::string build_program(const std::string& name, const std::string& inline_asm) {
     const auto files = program_files(name);
     std::filesystem::create_directories(files.dir);
