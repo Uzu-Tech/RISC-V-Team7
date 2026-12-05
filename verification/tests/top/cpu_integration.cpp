@@ -1,20 +1,9 @@
 #include <cstdint>
 #include <vector>
 
-#include "cpu.hpp"
+#include "cpu_testbench.hpp"
 
-class CpuIntegration : public CpuTestbench {
-protected:
-    ::testing::AssertionResult run_to_label(TestBench::Simulator<Vdut>& sim, const std::string& label) {
-        const auto target = label_pc(label);
-        for (std::size_t cycle = 0; cycle < MAX_CYCLES && cpu().pc() != target; ++cycle) {
-            sim.tick();
-        }
-        if (cpu().pc() == target) return ::testing::AssertionSuccess();
-        return ::testing::AssertionFailure() << "Did not reach " << label << " at "
-            << hex32(target) << ", pc = " << hex32(cpu().pc());
-    }
-};
+class CpuIntegration : public CpuTestbench {};
 
 TEST_F(CpuIntegration, StoreLoadAndUseOnConsecutiveCycles) {
     auto& sim = load_cpu("store_load_use");
@@ -81,7 +70,7 @@ TEST_F(CpuIntegration, JumpsRedirectThePcAndWriteLinkAddresses) {
     ASSERT_EQ(cpu().pc(), label_pc("subroutine"));
     EXPECT_REG("a2", label_pc("direct_return"));
 
-    ASSERT_TRUE(run_to_label(sim, "indirect_jump"));
+    ASSERT_TRUE(run_to_label("indirect_jump"));
     sim.tick();  // jalr with an odd computed target
     ASSERT_EQ(cpu().pc(), label_pc("indirect_target"));
     EXPECT_REG("a3", label_pc("indirect_return"));
@@ -92,10 +81,10 @@ TEST_F(CpuIntegration, JumpsRedirectThePcAndWriteLinkAddresses) {
 
 TEST_F(CpuIntegration, ResetRestartsTheF1Lights) {
     auto& sim = load_cpu("f1");
-    ASSERT_TRUE(run_to_label(sim, "next_light"));
+    ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
     sim.tick();  // Leave next_light and run the delay before the first light.
-    ASSERT_TRUE(run_to_label(sim, "next_light"));
+    ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 1);
 
     sim->rst = 1;
@@ -103,16 +92,16 @@ TEST_F(CpuIntegration, ResetRestartsTheF1Lights) {
     ASSERT_EQ(cpu().pc(), CpuView::IMEM_BASE);
     sim->rst = 0;
 
-    ASSERT_TRUE(run_to_label(sim, "next_light"));
+    ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
     sim.tick();
-    ASSERT_TRUE(run_to_label(sim, "next_light"));
+    ASSERT_TRUE(run_to_label("next_light"));
     EXPECT_REG("a0", 1);
 }
 
 TEST_F(CpuIntegration, F1LightsRunThroughACompleteSequence) {
     auto& sim = load_cpu("f1");
-    ASSERT_TRUE(run_to_label(sim, "next_light"));
+    ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
     std::uint32_t previous = 0;
     for (std::uint32_t next : {1, 3, 7, 15, 31, 63, 127, 255, 0}) {

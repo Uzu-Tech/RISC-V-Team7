@@ -1,18 +1,16 @@
+`include "types.sv"
+
+// Port list matches the interface required by tb/doit.sh (see tb/verification.md).
 module top
     import types::*;
 (
-    input   logic clk,
-    input   logic rst,
+    input   logic        clk,
+    input   logic        rst,
+    /* verilator lint_off UNUSEDSIGNAL */
+    input   logic        trigger,   // Not used: the F1 program starts its sequence automatically
+    /* verilator lint_on UNUSEDSIGNAL */
+    output  logic [31:0] a0
 );
-
-    typedef struct packed {
-        logic [6:0]  funct7;
-        logic [4:0]  rs2;
-        logic [4:0]  rs1;
-        logic [2:0]  funct3;
-        logic [4:0]  rd;
-        logic [6:0]  opcode;
-    } instruction_t;
 
     logic [31:0] PC /*verilator public_flat_rd*/;
     logic [31:0] PCPlus4;
@@ -104,7 +102,8 @@ module top
         .write_en(RegWrite),
         .write_data(writebackData),
         .read_data1(ALUop1),
-        .read_data2(regOp2)
+        .read_data2(regOp2),
+        .a0(a0)
     );
 
     assign ALUop2 = ALUsrc ? ImmOp : regOp2;

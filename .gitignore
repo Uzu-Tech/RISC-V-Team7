@@ -7,3 +7,12 @@ a.out
 a.out.reloc
 build/
 __pycache__/
+# Vbuddy serial port is per machine (copy vbuddy.cfg.example)
+vbuddy.cfg
+
+# tb/doit.sh output
+tb/test_out/
+tb/test_out.log
+tb/program.hex
+tb/data.hex
+!tb/reference/pdf.hex
