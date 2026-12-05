@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <fstream>
 
-#ifdef PROGRAM_DIR
+// PROGRAM_DIR and the RISCV_* toolchain macros come from the riscv_programs CMake target.
 namespace Program {
 // Every program's files live together in build/programs/<name>/<name>.{S,elf,hex,dis}.
 struct ProgramFiles {
@@ -21,13 +21,13 @@ inline ProgramFiles program_files(const std::string& name) {
             base.string() + ".hex", base.string() + ".dis"};
 }
 
-// Hex path of a program built from testbench/asm or testbench/c, e.g. program_path("program").
+// Hex path of a program built from verification/asm or verification/c (or tb/), e.g. program_path("program").
 // Throws if it doesn't exist: Verilator only warns on a missing $readmemh file.
 inline std::string program_path(const std::string& name) {
     const auto hex = program_files(name).hex;
     if (!std::filesystem::exists(hex))
         throw std::runtime_error("No program '" + name + "' (expected " + hex.string() +
-            "). Add testbench/asm/" + name + ".S or testbench/c/" + name + ".c");
+            "). Add verification/asm/" + name + ".S or verification/c/" + name + ".c");
     return hex.string();
 }
 
@@ -46,7 +46,7 @@ inline std::uint32_t symbol_address(const std::string& name, const std::string& 
 }
 
 // Assemble inline RISC-V assembly into build/programs/<name>/ and return the hex path.
-// A halt loop is appended. Use a name that no testbench/asm or testbench/c file has.
+// A halt loop is appended. Use a name that no verification/asm or verification/c file has.
 inline std::string build_program(const std::string& name, const std::string& inline_asm) {
     const auto files = program_files(name);
     std::filesystem::create_directories(files.dir);
@@ -75,5 +75,4 @@ inline std::string build_program(const std::string& name, const std::string& inl
 
     return files.hex.string();
 }
-}
-#endif
+}  // namespace Program

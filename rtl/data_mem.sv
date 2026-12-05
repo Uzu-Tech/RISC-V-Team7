@@ -9,6 +9,19 @@ module data_mem
 );
     logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1];
 
+    initial begin
+        // Loads "data.hex" from the working directory (tb/doit.sh flow), or +DATA=<file>
+        // in CMake builds (see instr_mem for why plusargs are behind USE_PLUSARGS).
+        // The file is the pdf program's input array, so it is loaded at DATA_LOAD_BASE.
+        string data_file = "data.hex";
+`ifdef USE_PLUSARGS
+        void'($value$plusargs("DATA=%s", data_file));
+`endif
+
+        if (file_exists(data_file))
+            $readmemh(data_file, mem, DATA_LOAD_BASE);
+    end
+
     always_ff @(posedge clk) begin
         if (byte_enable[0]) mem[addr]     <= write_data[7:0];
         if (byte_enable[1]) mem[addr + 1] <= write_data[15:8];
