@@ -27,7 +27,7 @@ TEST    ?=
 VERIFY_TESTS ?=
 
 # Vbuddy programs
-F1_HZ      ?= 2000
+F1_HZ      ?= 830
 DIST       ?= gaussian
 DIST_FILE   = tb/reference/$(DIST).mem
 

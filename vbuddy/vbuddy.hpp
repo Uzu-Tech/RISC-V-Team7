@@ -40,5 +40,5 @@ public:
 
 private:
     std::array<int, 6> shown_digits_;  // digit 1 (right) .. 5 (left); -1 = unknown
-    std::uint8_t shown_lights_ = 0;
+    int shown_lights_ = -1; // unknown until the first LED command
 };

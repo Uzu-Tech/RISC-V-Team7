@@ -22,7 +22,7 @@ Provided verification tests (tb/)
 
 Programs on the Vbuddy
   make f1                                    F1 starting lights (tb/f1/f1.S)
-  make f1 F1_HZ=4000                         ... with a faster simulated clock (default 2000 Hz)
+  make f1 F1_HZ=4000                         ... with a faster simulated clock (default 830 Hz)
   make pdf                                   reference program tb/reference/pdf.s on gaussian data
   make pdf DIST=noisy                        ... on tb/reference/<DIST>.mem (gaussian, noisy, triangle)
 
@@ -66,6 +66,10 @@ Ctrl+C to stop a run.
   the 7-segment display. The simulation is paced to `F1_HZ` cycles per second
   so the light timing can be seen. The Vbuddy flag button drives the CPU's
   `trigger` input.
+  At 830 Hz, the lights come on about one second apart, with a pseudo-random
+  all-on hold of up to about five seconds. The terminal logs the elapsed
+  milliseconds and simulated CPU cycles for each change, the LED mask in
+  `a0`, the random state in `s1`, and the delay loop count in `t5`.
 - **`make pdf`** runs `tb/reference/pdf.s` with `tb/reference/<DIST>.mem`
   loaded at `0x10000`. The PDF is built at full speed. Each bin the display
   loop loads into `a0` is then plotted, as the reference document asks.

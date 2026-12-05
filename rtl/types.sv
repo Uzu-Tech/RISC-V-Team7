@@ -12,7 +12,8 @@ package types;
 
     // $readmemh on a missing file warns or aborts depending on the simulator, so check first.
     function automatic bit file_exists(string path);
-        int fd = $fopen(path, "r");
+        int fd;
+        fd = $fopen(path, "r");
         if (fd == 0) return 0;
         $fclose(fd);
         return 1;
