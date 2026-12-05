@@ -22,7 +22,9 @@ module branch_unit
         endcase
     end
 
-    assign redirect = (PC_BRANCH & taken) | PC_IMM | PC_REG;
+    assign redirect = ((pc_src == PC_BRANCH) && taken)
+                   || (pc_src == PC_OFFSET)
+                   || (pc_src == PC_REG);
     always_comb begin
         if (pc_src == PC_REG)   redirect_pc = (rs1 + imm) & ~32'd1;
         else                    redirect_pc = pc + imm;
