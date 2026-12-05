@@ -31,7 +31,7 @@ void check_cfg() {
 
 }  // namespace
 
-Vbuddy::Vbuddy(SwitchMode mode, std::uint8_t init_lights) : shown_lights_(init_lights) {
+Vbuddy::Vbuddy(SwitchMode mode, std::uint8_t init_lights) {
     shown_digits_.fill(-1); // -1 means empty digit
 
     check_cfg();
@@ -40,7 +40,7 @@ Vbuddy::Vbuddy(SwitchMode mode, std::uint8_t init_lights) : shown_lights_(init_l
                                  "the port in vbuddy.cfg, and permissions");
 
     set_switch_mode(mode);
-    lights(shown_lights_);
+    lights(init_lights);
 
     // Ctrl+C asks the simulation loop to stop instead of killing the program,
     // so the loop can exit normally and this object's destructor closes the Vbuddy.

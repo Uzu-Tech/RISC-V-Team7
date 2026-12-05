@@ -93,7 +93,14 @@ if(BUILD_TESTING)
     # Package must compile before modules that import it
     list(REMOVE_ITEM RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
     list(PREPEND RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
-    
+
+    add_executable(f1_vbuddy EXCLUDE_FROM_ALL testbench/f1.cpp vbuddy/vbuddy_device.cpp)
+    target_include_directories(f1_vbuddy PRIVATE vbuddy)
+    target_compile_definitions(f1_vbuddy PRIVATE F1_HEX="${PROGRAM_DIR}/f1/f1.hex")
+    verilate(f1_vbuddy SOURCES ${RTL_SOURCES} TOP_MODULE top PREFIX Vtop
+        VERILATOR_ARGS -Wno-fatal)
+    add_dependencies(f1_vbuddy programs)
+
     file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*.cpp")
     file(GLOB TESTBENCH_COMMON_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/src/*.cpp")
     file(GLOB TEST_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*")

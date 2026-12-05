@@ -1,5 +1,26 @@
 # RISC-V-Team7
 
+## F1 lights on Vbuddy
+
+From the repository root, copy the serial-port config on the first run.
+Set the port in `vbuddy.cfg` if your board uses a device other than `/dev/ttyUSB0`.
+
+```sh
+cp vbuddy.cfg.example vbuddy.cfg
+make f1
+```
+
+`make f1` assembles `testbench/asm/f1.S` and loads it into the simulated CPU.
+`testbench/f1.cpp` displays the low eight bits of register `a0` on the LED bar.
+The terminal logs elapsed milliseconds and simulated CPU cycles between LED
+changes. Each line shows the LED mask in `a0`, the pseudo-random state in `s1`,
+and the loop count in `t5`. The `All-on hold` line measures the time from the
+eighth light coming on to all eight turning off.
+The Lab 3 circuit uses separate delays for the regular steps and the final hold.
+The assembly uses about one second per light and about 40 ms per pseudo-random
+count for the final hold, which can reach about five seconds on this setup.
+Press Ctrl+C to stop.
+
 ## Build
 
 Everything runs through `make`, which drives CMake. It works on Linux, macOS

@@ -2,6 +2,7 @@
 #
 #   make                                     compile the program, build and run all tests
 #   make test TEST=top                       build and run one module's testbench
+#   make f1                                  run f1.S on the Vbuddy
 #   make compile                             compile every program in testbench/asm and testbench/c
 #   make compile PROGRAM=testbench/c/return_5.c   also choose the default program (rtl/program.hex)
 #   make deps                                install dependencies (apt-get or Homebrew)
@@ -14,7 +15,7 @@ TEST    ?=
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure compile test deps clean
+.PHONY: all configure compile f1 test deps clean
 
 all: test
 
@@ -23,6 +24,10 @@ configure:
 
 compile: configure
 	+cmake --build "$(BUILD)" --target programs
+
+f1: configure
+	+cmake --build "$(BUILD)" --target f1_vbuddy
+	"$(BUILD)/f1_vbuddy"
 
 test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
