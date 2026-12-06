@@ -1,4 +1,4 @@
-# testbench/runtime/start.S
+# verification/runtime/start.S
     .text
     .globl _start
 _start:

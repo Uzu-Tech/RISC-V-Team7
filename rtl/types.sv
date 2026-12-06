@@ -1,10 +1,35 @@
+// Guarded so top.sv can `include it: the tb/doit.sh flow only passes top.sv
+// and finds modules with -y, which cannot locate packages on its own.
+`ifndef TYPES_SV
+`define TYPES_SV
+
 package types;
     // Memory map
     localparam logic [31:0] INSTR_BASE       = 32'hBFC0_0000;
     localparam int          INSTR_ADDR_WIDTH = 12;   // 4 KiB
     localparam int          DATA_ADDR_WIDTH  = 17;   // 128 KiB
+    localparam int          DATA_LOAD_BASE   = 'h1_0000; // data.hex / +DATA is loaded here (pdf input array)
+
+    // $readmemh on a missing file warns or aborts depending on the simulator, so check first.
+    function automatic bit file_exists(string path);
+        int fd;
+        fd = $fopen(path, "r");
+        if (fd == 0) return 0;
+        $fclose(fd);
+        return 1;
+    endfunction
 
     localparam logic [31:0] NO_OP            = 32'h0000_0013; // addi x0, x0, 0
+
+    // R-type field layout; the other formats reuse opcode, rd, funct3 and rs1 at the same bits.
+    typedef struct packed {
+        logic [6:0]  funct7;
+        logic [4:0]  rs2;
+        logic [4:0]  rs1;
+        logic [2:0]  funct3;
+        logic [4:0]  rd;
+        logic [6:0]  opcode;
+    } instruction_t;
 
     typedef enum logic [3:0] {
         ALU_ADD  = 4'b0_000,
@@ -76,3 +101,5 @@ package types;
 
 
 endpackage
+
+`endif // TYPES_SV

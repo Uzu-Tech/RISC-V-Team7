@@ -1,25 +1,21 @@
-// The only file that includes the course's vbuddy.cpp (unchanged), so its globals,
-// macros and `using namespace std` stay inside this file. Only the documented
-// vbd...() functions are used, never its internals.
-
 #include "vbuddy.hpp"
 
+#include <csignal>
 #include <fstream>
 #include <stdexcept>
 #include <string>
-
-#include <termios.h>
-#include <unistd.h>
 
 #include "vbuddy.cpp"
 
 namespace {
 
-termios saved_terminal;
-bool terminal_saved = false;
+volatile std::sig_atomic_t stop_flag = 0;
 
-// vbdOpen() always reads ./vbuddy.cfg. It crashes if the file is missing and drops
-// the last character of the port name if the line has no newline, so check first.
+void on_interrupt(int) {
+    stop_flag = 1;
+    std::signal(SIGINT, SIG_DFL);  // a second Ctrl+C kills the program if the loop never checks
+}
+
 void check_cfg() {
     std::ifstream cfg("vbuddy.cfg");
     if (!cfg)
@@ -35,21 +31,26 @@ void check_cfg() {
 
 }  // namespace
 
-Vbuddy::Vbuddy() {
-    shown_digits_.fill(-1);
+Vbuddy::Vbuddy(SwitchMode mode, std::uint8_t init_lights) {
+    shown_digits_.fill(-1); // -1 means empty digit
 
     check_cfg();
     if (vbdOpen() != 1)
         throw std::runtime_error("cannot open the Vbuddy: check the USB cable, "
                                  "the port in vbuddy.cfg, and permissions");
 
-    // vbdGetkey() changes the terminal's settings, so remember them to restore later.
-    terminal_saved = tcgetattr(STDIN_FILENO, &saved_terminal) == 0;
+    set_switch_mode(mode);
+    lights(init_lights);
+
+    // Ctrl+C asks the simulation loop to stop instead of killing the program,
+    // so the loop can exit normally and this object's destructor closes the Vbuddy.
+    stop_flag = 0;
+    std::signal(SIGINT, on_interrupt);
 }
 
 Vbuddy::~Vbuddy() {
+    std::signal(SIGINT, SIG_DFL);
     vbdClose();
-    if (terminal_saved) tcsetattr(STDIN_FILENO, TCSANOW, &saved_terminal);
 }
 
 void Vbuddy::header(const std::string& text) { vbdHeader(text.c_str()); }
@@ -62,13 +63,13 @@ void Vbuddy::cycle(int n) { vbdCycle(n); }
 
 void Vbuddy::lights(std::uint8_t pattern) {
     if (shown_lights_ == pattern) return;
-    vbdBar(pattern);  // needs vbuddy.cpp 1.4 or later
+    vbdBar(pattern);  
     shown_lights_ = pattern;
 }
 
 void Vbuddy::hex(std::uint32_t value, int digits) {
     for (int digit = 1; digit <= digits && digit <= 5; ++digit) {
-        const int nibble = static_cast<int>((value >> (4 * (digit - 1))) & 0xF);
+        const int nibble = (value >> (4 * (digit - 1))) & 0xF;
         if (shown_digits_[digit] != nibble) {
             vbdHex(digit, nibble);
             shown_digits_[digit] = nibble;
@@ -78,7 +79,9 @@ void Vbuddy::hex(std::uint32_t value, int digits) {
 
 bool Vbuddy::flag() { return vbdFlag(); }
 
-void Vbuddy::one_shot(bool enabled) { vbdSetMode(enabled ? 1 : 0); }
+void Vbuddy::set_switch_mode(SwitchMode switch_mode) { 
+    vbdSetMode(switch_mode == SwitchMode::ONE_SHOT); 
+}
 
 int Vbuddy::rotary() { return vbdValue(); }
 
@@ -86,4 +89,4 @@ void Vbuddy::start_watch() { vbdInitWatch(); }
 
 int Vbuddy::elapsed_ms() { return vbdElapsed(); }
 
-char Vbuddy::key() { return vbdGetkey(); }
+bool Vbuddy::stop_requested() const { return stop_flag != 0; }

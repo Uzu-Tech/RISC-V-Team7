@@ -4,27 +4,24 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <optional>
 #include <string>
-#include <concepts>
-#include <gtest/gtest.h>
+#include <vector>
 #include <filesystem>
 
 #include "verilated.h"
 #include "verilated_fst_c.h"
 
+// Clocked Verilator simulation of any module, with optional FST waveform.
+// No GoogleTest dependency, so the testbenches and the Vbuddy runner share it.
+
 constexpr int TRACE_LEVELS = 99;
 
 namespace TestBench {
-inline std::string default_trace_path() {
-    const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
-    if (!info) return {};
-    return std::string(WAVES_DIR "/") + info->test_suite_name() + "." + info->name() + ".fst";
-}
 
 struct Config {
-    std::optional<std::string> trace_path = std::nullopt;
-    std::string program;
+    std::string program;     // +PROGRAM= hex file for instr_mem (empty: program.hex)
+    std::string data;        // +DATA= file loaded into data_mem at 0x10000 (empty: data.hex)
+    std::string trace_path;  // FST waveform to write (empty: no waveform)
 };
 
 template <typename Module>
@@ -34,18 +31,18 @@ public:
     explicit Simulator(const Config& config = {})
         : context_(std::make_unique<VerilatedContext>()) {
 
-        // Change the module's plus args to get the specific program in instr mem
-        if (!config.program.empty()) {
-            const std::string arg = "+PROGRAM=" + config.program;
-            const char* argv[] = {"", arg.c_str()};
-            context_->commandArgs(2, argv);
-        }
+        std::vector<std::string> args = {"sim"};
+        if (!config.program.empty()) args.push_back("+PROGRAM=" + config.program);
+        if (!config.data.empty()) args.push_back("+DATA=" + config.data);
+        std::vector<const char*> argv;
+        for (const auto& arg : args) argv.push_back(arg.c_str());
+        context_->commandArgs(static_cast<int>(argv.size()), argv.data());
 
         context_->traceEverOn(true);
         top_ = std::make_unique<Module>(context_.get());
         top_->eval();
 
-        const std::string path = config.trace_path.value_or(default_trace_path());
+        const std::string& path = config.trace_path;
         if (!path.empty()) {
             std::filesystem::create_directories(std::filesystem::path(path).parent_path());
             trace_ = std::make_unique<VerilatedFstC>();
@@ -64,6 +61,7 @@ public:
     Simulator& operator=(const Simulator&) = delete;
 
     const Module& get() { return *top_.get(); }
+    std::size_t cycles() const { return cycles_; }
     Module* operator->() { return top_.get(); }
     // Evaluates and records a trace sample, so combinational tests produce waveforms too.
     void eval() {
@@ -78,13 +76,6 @@ public:
         top_->clk = 1;
         eval();
         cycles_++;
-    }
-
-    void run(std::size_t cycles, std::invocable<size_t> auto&& check) {
-        for (std::size_t i = 0; i < cycles && !context_->gotFinish(); ++i) {
-            tick();
-            check(i);
-        }
     }
 
 private:

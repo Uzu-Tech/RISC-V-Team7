@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "gtest/gtest.h"
-#include "cpu.hpp"
+#include "cpu_testbench.hpp"
 
 struct InstrCase {
     std::string name;

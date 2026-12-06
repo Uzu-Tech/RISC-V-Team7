@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-#include "cpu.hpp"
+#include "cpu_testbench.hpp"
 #include "instr.hpp"
 
 using Int32 = std::numeric_limits<std::int32_t>;  // min() = 0x80000000, max() = 0x7FFFFFFF
