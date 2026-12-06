@@ -58,9 +58,10 @@ The script relies on the following, which the RTL provides:
 
 ## Running on the Vbuddy
 
-Copy `vbuddy.cfg.example` to `vbuddy.cfg` in the repo root and put your
-Vbuddy's serial port (for example `/dev/ttyUSB0`) on the first line. Press
-Ctrl+C to stop a run.
+Put your Vbuddy's serial port (for example `/dev/ttyUSB0`) on the first line
+of `vbuddy/vbuddy.cfg`, followed by a newline. `make f1` and `make pdf` run the
+simulator from `vbuddy/` so the driver finds this file. Press Ctrl+C to stop a
+run.
 
 - **`make f1`** runs `tb/f1/f1.S`. Bits 7:0 of `a0` drive the light bar and
   the 7-segment display. The simulation is paced to `F1_HZ` cycles per second
@@ -86,6 +87,7 @@ verification/        our own tests
   asm/, c/           test programs, compiled to build/programs/<name>/
   runtime/           start-up and halt code linked into those programs
   tests/<module>/    GoogleTest testbench for each RTL module
+  tests/waves.hpp    current_test_trace_path(): per-test waveform path for any testbench
 include/             C++ simulation helpers shared by the tests and the Vbuddy runner
   simulator.hpp      clocked Verilator simulation with optional FST waveform
   cpu.hpp            CpuSim, reset(), CpuView (PC, registers, instruction memory)

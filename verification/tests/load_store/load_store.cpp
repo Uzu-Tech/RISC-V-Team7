@@ -1,4 +1,5 @@
-#include "test_bench.hpp"
+#include "simulator.hpp"
+#include "waves.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 
@@ -7,7 +8,7 @@ enum MemSize : unsigned { BYTE = 0, HALF_WORD = 1, WORD = 2, INVALID = 3 };
 
 class LoadStoreTest : public ::testing::Test {
 protected:
-    TestBench::Simulator<Vdut> sim;
+    TestBench::Simulator<Vdut> sim{{.trace_path = current_test_trace_path()}};
 
     void SetUp() override {
         sim->mem_size = BYTE;

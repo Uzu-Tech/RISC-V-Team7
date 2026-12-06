@@ -1,10 +1,11 @@
-#include "test_bench.hpp"
+#include "simulator.hpp"
+#include "waves.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 
 class DataMemTest : public ::testing::Test {
 protected:
-    TestBench::Simulator<Vdut> sim;
+    TestBench::Simulator<Vdut> sim{{.trace_path = current_test_trace_path()}};
 
     void SetUp() override {
         sim->clk = 0;

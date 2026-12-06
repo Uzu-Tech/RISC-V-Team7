@@ -160,7 +160,7 @@ if(BUILD_TESTING)
 
         set(test_name "${module}_test")
         add_executable("${test_name}" ${sources})
-        target_include_directories("${test_name}" PRIVATE "${dir}")
+        target_include_directories("${test_name}" PRIVATE "${dir}" "${VERIFICATION_DIR}/tests")
         target_link_libraries("${test_name}" PRIVATE "${module}_model" GTest::gtest_main)
         target_compile_definitions("${test_name}" PRIVATE
             WAVES_DIR="${CMAKE_BINARY_DIR}/waves/${module}")

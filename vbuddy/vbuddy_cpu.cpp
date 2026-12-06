@@ -9,7 +9,7 @@
 //       Reference pdf program (tb/reference/pdf.s) with <data.mem> loaded at 0x10000.
 //       Once build has finished, each bin value the display loop loads into a0 is plotted.
 //
-// Run from the folder containing vbuddy.cfg. Ctrl+C stops the simulation cleanly.
+// Run from vbuddy/ so the driver finds vbuddy.cfg (make f1 / make pdf do this). Ctrl+C stops the simulation cleanly.
 
 #include <bit>
 #include <bitset>

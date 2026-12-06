@@ -20,7 +20,7 @@ void check_cfg() {
     std::ifstream cfg("vbuddy.cfg");
     if (!cfg)
         throw std::runtime_error("cannot find vbuddy.cfg in the current folder: "
-                                 "copy vbuddy.cfg.example and set your serial port");
+                                 "run from vbuddy/ (make f1 / make pdf do this)");
 
     std::string line;
     if (!std::getline(cfg, line) || line.empty())

@@ -15,6 +15,7 @@
 #include "gtest/gtest.h"
 #include "cpu.hpp"
 #include "program.hpp"
+#include "waves.hpp"
 
 #define EXPECT_REG(name, expected) EXPECT_PRED_FORMAT2(reg_equals, name, expected)
 #define ASSERT_REG(name, expected) ASSERT_PRED_FORMAT2(reg_equals, name, expected)
@@ -26,13 +27,6 @@ struct Register {
     std::string name;
     int64_t value;
 };
-
-// build/waves/<module>/<Suite>.<Test>.fst for the running test.
-inline std::string current_test_trace_path() {
-    const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
-    if (!info) return {};
-    return std::string(WAVES_DIR "/") + info->test_suite_name() + "." + info->name() + ".fst";
-}
 
 class CpuTestbench : public ::testing::Test {
 protected:

@@ -10,7 +10,7 @@
 #   make verify VERIFY_TESTS=tb/tests/verify.cpp   run specific testbench files
 #   make check                               make test + make verify
 #
-# Programs on the Vbuddy (needs vbuddy.cfg in the repo root, see vbuddy.cfg.example)
+# Programs on the Vbuddy (set your serial port in vbuddy/vbuddy.cfg)
 #   make f1                                  F1 starting lights (tb/f1/f1.S)
 #   make f1 F1_HZ=4000                       ... with a different simulated clock speed
 #   make pdf                                 reference pdf program (tb/reference/pdf.s) on gaussian data
@@ -30,10 +30,12 @@ VERIFY_TESTS ?=
 F1_HZ      ?= 830
 DIST       ?= gaussian
 DIST_FILE   = tb/reference/$(DIST).mem
+# Run from vbuddy/ because the Vbuddy driver reads vbuddy.cfg from the working directory.
+VBUDDY_RUN  = cd vbuddy && "$(abspath $(BUILD))/vbuddy_cpu"
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check vbuddy f1 pdf vbuddy-cfg deps clean
+.PHONY: all configure test verify check vbuddy f1 pdf deps clean
 
 all: test
 
@@ -58,17 +60,13 @@ check: test verify
 vbuddy: configure
 	+cmake --build "$(BUILD)" --target vbuddy_cpu
 
-vbuddy-cfg:
-	@test -f vbuddy.cfg || { echo "No vbuddy.cfg in $(CURDIR): copy vbuddy.cfg.example to vbuddy.cfg" \
-		"and put your Vbuddy's serial port (e.g. /dev/ttyUSB0) on the first line." >&2; exit 1; }
+f1: vbuddy
+	$(VBUDDY_RUN) f1 $(F1_HZ)
 
-f1: vbuddy vbuddy-cfg
-	"$(BUILD)/vbuddy_cpu" f1 $(F1_HZ)
-
-pdf: vbuddy vbuddy-cfg
+pdf: vbuddy
 	@test -f "$(DIST_FILE)" || { echo "No $(DIST_FILE): choose DIST from" \
 		"$(patsubst tb/reference/%.mem,%,$(wildcard tb/reference/*.mem))" >&2; exit 1; }
-	"$(BUILD)/vbuddy_cpu" pdf "$(DIST_FILE)"
+	$(VBUDDY_RUN) pdf "$(abspath $(DIST_FILE))"
 
 deps:
 ifneq ($(shell command -v apt-get),)
