@@ -1,5 +1,5 @@
 // Self-checking RV32I ALU tests. Added for Team 7's existing CMake/GoogleTest harness.
-#include "test_bench.hpp"
+#include "simulator.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 #include <array>

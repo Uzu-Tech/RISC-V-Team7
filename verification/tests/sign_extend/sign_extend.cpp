@@ -1,5 +1,5 @@
 // Self-checking immediate extraction tests for I/B/S/U/J, with independent bit-field oracle.
-#include "test_bench.hpp"
+#include "simulator.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 #include <array>
