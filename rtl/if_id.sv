@@ -1,4 +1,4 @@
-module fd_reg
+module if_id
     import types::*;
 (
     input  logic        clk,

@@ -38,7 +38,7 @@ public:
 
     uint32_t pc() const { return r_.top__DOT__PC; }
 
-    uint32_t reg(unsigned i) const { return r_.top__DOT__u_regfile__DOT__registers[i]; }
+    uint32_t reg(unsigned i) const { return r_.top__DOT__u_writeback__DOT__u_regfile__DOT__registers[i]; }
     uint32_t reg(std::string_view name) const { return reg(RISCV::reg_index(name)); }
 
     std::string dump_regs() const {
@@ -53,7 +53,7 @@ public:
     }
 
     uint32_t imem_word(uint32_t addr) const {
-        const auto& instr_mem = r_.top__DOT__u_instr_mem__DOT__mem;
+        const auto& instr_mem = r_.top__DOT__u_fetch__DOT__u_instr_mem__DOT__mem;
         uint32_t word = 0;
         for (unsigned i = 0; i < 4; ++i)
             word |= uint32_t(get_byte(instr_mem, addr + i, IMEM_BASE)) << (8 * i);

@@ -75,4 +75,56 @@ package types;
     } result_src_t;
 
 
+    typedef struct packed {
+        logic [6:0] funct7;
+        logic [4:0] rs2;
+        logic [4:0] rs1;
+        logic [2:0] funct3;
+        logic [4:0] rd;
+        logic [6:0] opcode;
+    } instruction_t;
+
+    // Decode output saved by ID/EX.
+    typedef struct packed {
+        logic [31:0] pc;          // Instruction address for PC-relative operations.
+        logic [31:0] imm;         // Immediate after sign extension.
+        logic [31:0] rs1_value;   // Value read from the first source register.
+        logic [31:0] rs2_value;   // Value read from the second source register.
+        logic [4:0]  rs1;         // First source register number for forwarding.
+        logic [4:0]  rs2;         // Second source register number for forwarding.
+        logic [4:0]  rd;          // Destination register number.
+        logic        uses_rs1;    // Whether the instruction reads rs1.
+        logic        uses_rs2;    // Whether the instruction reads rs2.
+        logic [2:0]  funct3;      // Branch comparison code for branch instructions.
+        logic        reg_write;   // Enables the register-file write in Write Back.
+        logic [3:0]  alu_ctrl;    // Selects the ALU operation.
+        logic        alu_src;     // Selects the immediate for ALU operand B when high.
+        pc_src_t     pc_src;      // Selects sequential, branch, or jump behavior.
+        result_src_t result_src;  // Selects the result to write back.
+        logic        mem_write;   // Enables the data-memory write in Memory.
+        mem_size_t   mem_size;    // Selects byte, halfword, or word access.
+        logic        mem_signed;  // Sign-extends narrow loads when high.
+    } decode_data_t;
+
+    // Execute output saved by EX/MEM.
+    typedef struct packed {
+        logic [31:0] alu_result;  // Arithmetic result or data-memory address.
+        logic [31:0] store_data;  // Forwarded rs2 value for stores.
+        logic [31:0] pc;
+        logic [31:0] imm;
+        logic [4:0]  rd;
+        logic        mem_write;
+        mem_size_t   mem_size;
+        logic        mem_signed;
+        logic        reg_write;
+        result_src_t result_src;
+    } execute_data_t;
+
+    // Memory's selected result and its register-file write controls.
+    typedef struct packed {
+        logic [31:0] value;
+        logic [4:0]  rd;
+        logic        reg_write;
+    } writeback_data_t;
+
 endpackage
