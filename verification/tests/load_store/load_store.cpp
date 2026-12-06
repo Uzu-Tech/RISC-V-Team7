@@ -1,4 +1,4 @@
-#include "test_bench.hpp"
+#include "simulator.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 

@@ -5,29 +5,31 @@
 
 class CpuIntegration : public CpuTestbench {};
 
-TEST_F(CpuIntegration, StoreLoadAndUseOnConsecutiveCycles) {
-    auto& sim = load_cpu("store_load_use");
+// sw, lw and a dependent addi back to back: the load reads the stored word, and the addi
+// needs the loaded value straight away (a load-use hazard in the pipeline).
+TEST_F(CpuIntegration, StoreLoadAndUseOnConsecutiveInstructions) {
+    load_cpu("store_load_use");
     constexpr auto base = CpuView::IMEM_BASE;
     ASSERT_EQ(cpu().pc(), base);
 
-    for (std::uint32_t offset = 4; offset <= 16; offset += 4) {
-        sim.tick();
-        ASSERT_EQ(cpu().pc(), base + offset);
+    for (std::uint32_t offset = 0; offset <= 12; offset += 4) {
+        ASSERT_TRUE(step());
+        ASSERT_EQ(retired_pc(), base + offset);
     }
     ASSERT_REG("a0", -1);
     ASSERT_REG("a1", -1);
 
-    sim.tick();  // sw
-    ASSERT_EQ(cpu().pc(), base + 20);
+    ASSERT_TRUE(step());  // sw
+    ASSERT_EQ(retired_pc(), base + 16);
     ASSERT_REG("a0", -1);
 
-    sim.tick();  // lw consumes the preceding store.
-    ASSERT_EQ(cpu().pc(), base + 24);
+    ASSERT_TRUE(step());  // lw consumes the preceding store.
+    ASSERT_EQ(retired_pc(), base + 20);
     ASSERT_REG("a0", 42);
     ASSERT_REG("a1", -1);
 
-    sim.tick();  // addi consumes the preceding load.
-    ASSERT_EQ(cpu().pc(), base + 28);
+    ASSERT_TRUE(step());  // addi consumes the preceding load.
+    ASSERT_EQ(retired_pc(), base + 24);
     ASSERT_REG("a1", 43);
 
     run_until_halt();
@@ -58,56 +60,56 @@ TEST_F(CpuIntegration, EncodesSampleDeltasAndStoresStatusBytes) {
 }
 
 TEST_F(CpuIntegration, JumpsRedirectThePcAndWriteLinkAddresses) {
-    auto& sim = load_cpu("jump_writeback");
+    load_cpu("jump_writeback");
     constexpr auto base = CpuView::IMEM_BASE;
-    sim.tick();  // lui
+    ASSERT_TRUE(step());  // lui
     EXPECT_REG("a0", 0x80001000);
-    sim.tick();  // auipc at base + 4
+    ASSERT_TRUE(step());  // auipc at base + 4
     EXPECT_REG("a1", base + 0x1004);
-    sim.tick();  // addi
+    ASSERT_TRUE(step());  // addi
 
-    sim.tick();  // jal
-    ASSERT_EQ(cpu().pc(), label_pc("subroutine"));
+    ASSERT_TRUE(step());  // jal
     EXPECT_REG("a2", label_pc("direct_return"));
+    ASSERT_TRUE(step());  // The next instruction to finish is the jump target.
+    ASSERT_EQ(retired_pc(), label_pc("subroutine"));
 
     ASSERT_TRUE(run_to_label("indirect_jump"));
-    sim.tick();  // jalr with an odd computed target
-    ASSERT_EQ(cpu().pc(), label_pc("indirect_target"));
+    ASSERT_TRUE(step());  // jalr with an odd computed target
     EXPECT_REG("a3", label_pc("indirect_return"));
+    ASSERT_TRUE(step());
+    ASSERT_EQ(retired_pc(), label_pc("indirect_target"));
 
     run_until_halt();
     EXPECT_REG("a7", 7);
 }
 
 TEST_F(CpuIntegration, ResetRestartsTheF1Lights) {
-    auto& sim = load_cpu("f1");
+    load_cpu("f1");
     ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
-    sim.tick();  // Leave next_light and run the delay before the first light.
+    ASSERT_TRUE(step());  // Leave next_light and run the delay before the first light.
     ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 1);
 
-    sim->rst = 1;
-    sim.tick();
+    reset_cpu();
     ASSERT_EQ(cpu().pc(), CpuView::IMEM_BASE);
-    sim->rst = 0;
 
     ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
-    sim.tick();
+    ASSERT_TRUE(step());
     ASSERT_TRUE(run_to_label("next_light"));
     EXPECT_REG("a0", 1);
 }
 
 TEST_F(CpuIntegration, F1LightsRunThroughACompleteSequence) {
-    auto& sim = load_cpu("f1");
+    load_cpu("f1");
     ASSERT_TRUE(run_to_label("next_light"));
     ASSERT_REG("a0", 0);
     std::uint32_t previous = 0;
     for (std::uint32_t next : {1, 3, 7, 15, 31, 63, 127, 255, 0}) {
         // Observe every clock so an unexpected intermediate light pattern fails.
         for (std::size_t cycle = 0; cycle < MAX_CYCLES && cpu().reg("a0") == previous; ++cycle) {
-            sim.tick();
+            tick();
         }
         ASSERT_REG("a0", next) << "after light pattern " << previous;
         previous = next;

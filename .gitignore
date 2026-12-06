@@ -16,3 +16,6 @@ tb/test_out.log
 tb/program.hex
 tb/data.hex
 !tb/reference/pdf.hex
+
+# Personal notes
+todo.md

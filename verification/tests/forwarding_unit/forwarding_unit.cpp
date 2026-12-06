@@ -1,6 +1,6 @@
 // Standalone EX-stage forwarding-selector tests for Team 7's CMake/GoogleTest harness.
 // No pipelined top.sv is required. All checks run on the Verilated RTL.
-#include "test_bench.hpp"
+#include "simulator.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 

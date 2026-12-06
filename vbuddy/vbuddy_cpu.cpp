@@ -90,16 +90,18 @@ int run_f1(double clock_hz) {
 int run_pdf(const std::string& data) {
     constexpr std::size_t MAX_BUILD_CYCLES = 10'000'000;
 
-    // a0 holds a bin value right after `LBU a0, base_pdf(a1)`, the first instruction of _loop3.
+    // a0 holds a bin value once `LBU a0, base_pdf(a1)`, the first instruction of _loop3, has
+    // written back. The CPU is pipelined, so follow instructions through the Memory stage
+    // (where only instructions on the real path arrive) rather than watching the fetch PC.
     const std::uint32_t display_pc = Program::symbol_address("pdf", "display");
-    const std::uint32_t plot_pc = Program::symbol_address("pdf", "_loop3") + 4;
+    const std::uint32_t lbu_pc = Program::symbol_address("pdf", "_loop3");
 
     CpuSim sim({.program = Program::program_path("pdf"), .data = data});
     reset(sim);
-    const auto pc = [&] { return CpuView(sim.get()).pc(); };
+    const auto mem_stage_pc = [&] { return CpuView(sim.get()).mem_stage_pc(); };
 
     // Run init + build at full speed; nothing is plotted until display is reached.
-    while (pc() != display_pc) {
+    while (mem_stage_pc() != display_pc) {
         sim.tick();
         if (sim.cycles() > MAX_BUILD_CYCLES)
             throw std::runtime_error("pdf: display never reached after " +
@@ -109,12 +111,15 @@ int run_pdf(const std::string& data) {
 
     Vbuddy vbuddy;
     vbuddy.header("PDF: " + std::filesystem::path(data).stem().string());
+    std::uint32_t in_writeback = 0;  // PC of the instruction in Write Back
     while (!vbuddy.stop_requested()) {
+        const auto entering_writeback = mem_stage_pc();
         sim.tick();
-        if (pc() == plot_pc) {
+        if (in_writeback == lbu_pc) {  // the LBU just wrote a0
             vbuddy.plot(static_cast<int>(sim->a0), 0, 255);
             vbuddy.cycle(static_cast<int>(sim.cycles()));
         }
+        in_writeback = entering_writeback;
     }
     return 0;
 }

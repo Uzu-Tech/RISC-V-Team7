@@ -37,9 +37,22 @@ public:
 
     explicit CpuView(const Vdut& m) : r_(*m.rootp) {}
 
+    // Fetch PC: the next instruction to be fetched (it may be on a path a branch later discards).
     uint32_t pc() const { return r_.top__DOT__PC; }
 
-    uint32_t reg(unsigned i) const { return r_.top__DOT__u_regfile__DOT__registers[i]; }
+    // PC of the instruction in the Memory stage (EX/MEM register), or 0 for a bubble.
+    // Branches resolve in Execute, so anything here is on the path the program really takes.
+    uint32_t mem_stage_pc() const {
+        // execute_data_t in rtl/types.sv, packed MSB first: alu_result, store_data, pc, imm,
+        // rd(5), mem_write(1), mem_size(2), mem_signed(1), reg_write(1), result_src(3).
+        // So pc sits above imm(32) + 13 bits of control: bits [76:45]. Update if the struct changes.
+        constexpr unsigned PC_LSB = 45;
+        const auto& m = r_.top__DOT__executed_M;
+        const uint64_t pair = (uint64_t(m[PC_LSB / 32 + 1]) << 32) | m[PC_LSB / 32];
+        return static_cast<uint32_t>(pair >> (PC_LSB % 32));
+    }
+
+    uint32_t reg(unsigned i) const { return r_.top__DOT__u_writeback__DOT__u_regfile__DOT__registers[i]; }
     uint32_t reg(std::string_view name) const { return reg(RISCV::reg_index(name)); }
 
     std::string dump_regs() const {
@@ -54,7 +67,7 @@ public:
     }
 
     uint32_t imem_word(uint32_t addr) const {
-        const auto& instr_mem = r_.top__DOT__u_instr_mem__DOT__mem;
+        const auto& instr_mem = r_.top__DOT__u_fetch__DOT__u_instr_mem__DOT__mem;
         uint32_t word = 0;
         for (unsigned i = 0; i < 4; ++i)
             word |= uint32_t(instr_mem[addr + i - IMEM_BASE]) << (8 * i);  // array starts at index 0

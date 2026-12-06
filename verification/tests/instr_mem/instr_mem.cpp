@@ -1,12 +1,14 @@
-#include "test_bench.hpp"
+#include "simulator.hpp"
 #include "program.hpp"
 #include "Vdut.h"
 #include "gtest/gtest.h"
 
-// Expected values come from testbench/asm/program.S, built by CMake into build/programs/program/.
+// Loads a two-instruction program built inline into build/programs/instr_mem_test/.
 class InstrMemTest : public ::testing::Test {
 protected:
-    TestBench::Simulator<Vdut> sim{{.program = Program::program_path("program")}};
+    TestBench::Simulator<Vdut> sim{{.program = Program::build_program("instr_mem_test",
+        "addi t1, zero, 255\n"     // 0x0FF00313 at 0xBFC00000
+        "addi a0, zero, 0\n")}};   // 0x00000513 at 0xBFC00004
 };
 
 TEST_F(InstrMemTest, ReadsFirstInstructionAtBaseAddress) {
