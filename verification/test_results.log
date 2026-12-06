@@ -1,0 +1,97 @@
+Commit: a671b9b + uncommitted changes
+Date:   2026-12-06 20:58 UTC
+
+Internal ctest changing into directory: build
+Test project build
+      Start  1: alu.AluTest.BoundaryValuesAcrossAllOperations
+ 1/44 Test  #1: alu.AluTest.BoundaryValuesAcrossAllOperations ...................................   Passed    0.02 sec
+      Start  2: alu.AluTest.ShiftAmountAlwaysUsesLowFiveBits
+ 2/44 Test  #2: alu.AluTest.ShiftAmountAlwaysUsesLowFiveBits ....................................   Passed    0.01 sec
+      Start  3: alu.AluTest.SignedVsUnsignedComparisonsAndOverflow
+ 3/44 Test  #3: alu.AluTest.SignedVsUnsignedComparisonsAndOverflow ..............................   Passed    0.00 sec
+      Start  4: alu.AluTest.DeterministicRandomReferenceComparison
+ 4/44 Test  #4: alu.AluTest.DeterministicRandomReferenceComparison ..............................   Passed    0.02 sec
+      Start  5: branch_unit.BranchUnitTest.BranchesTakenAndNotTakenIncludingSignedUnsigned
+ 5/44 Test  #5: branch_unit.BranchUnitTest.BranchesTakenAndNotTakenIncludingSignedUnsigned ......   Passed    0.02 sec
+      Start  6: branch_unit.BranchUnitTest.SignedAndUnsignedComparesDisagreeAcrossTheSignBit
+ 6/44 Test  #6: branch_unit.BranchUnitTest.SignedAndUnsignedComparesDisagreeAcrossTheSignBit ....   Passed    0.00 sec
+      Start  7: branch_unit.BranchUnitTest.NonBranchInstructionsPassPcSrcThrough
+ 7/44 Test  #7: branch_unit.BranchUnitTest.NonBranchInstructionsPassPcSrcThrough ................   Passed    0.00 sec
+      Start  8: branch_unit.BranchUnitTest.ReservedBranchTypesAreNeverTaken
+ 8/44 Test  #8: branch_unit.BranchUnitTest.ReservedBranchTypesAreNeverTaken .....................   Passed    0.00 sec
+      Start  9: branch_unit.BranchUnitTest.RandomisedBranchDecisions
+ 9/44 Test  #9: branch_unit.BranchUnitTest.RandomisedBranchDecisions ............................   Passed    0.01 sec
+      Start 10: control_unit.ControlUnitTest.RTypeAndImmediateOperations
+10/44 Test #10: control_unit.ControlUnitTest.RTypeAndImmediateOperations ........................   Passed    0.00 sec
+      Start 11: control_unit.ControlUnitTest.BranchesSelectBImmediateAndDeferToBranchUnit
+11/44 Test #11: control_unit.ControlUnitTest.BranchesSelectBImmediateAndDeferToBranchUnit .......   Passed    0.00 sec
+      Start 12: control_unit.ControlUnitTest.LoadsAndStoresSelectSizeAndSign
+12/44 Test #12: control_unit.ControlUnitTest.LoadsAndStoresSelectSizeAndSign ....................   Passed    0.00 sec
+      Start 13: control_unit.ControlUnitTest.UpperImmediateAndJumpWriteback
+13/44 Test #13: control_unit.ControlUnitTest.UpperImmediateAndJumpWriteback .....................   Passed    0.00 sec
+      Start 14: control_unit.ControlUnitTest.UnsupportedEncodingsDoNotWriteArchitecturalState
+14/44 Test #14: control_unit.ControlUnitTest.UnsupportedEncodingsDoNotWriteArchitecturalState ...   Passed    0.00 sec
+      Start 15: control_unit.ControlUnitTest.RandomisedBranchControlAndDefaultSafety
+15/44 Test #15: control_unit.ControlUnitTest.RandomisedBranchControlAndDefaultSafety ............   Passed    0.01 sec
+      Start 16: data_mem.DataMemTest.StoresAndReadsAWord
+16/44 Test #16: data_mem.DataMemTest.StoresAndReadsAWord ........................................   Passed    0.01 sec
+      Start 17: data_mem.DataMemTest.KeepsDifferentAddressesSeparate
+17/44 Test #17: data_mem.DataMemTest.KeepsDifferentAddressesSeparate ............................   Passed    0.01 sec
+      Start 18: data_mem.DataMemTest.DoesNotWriteWhenDisabled
+18/44 Test #18: data_mem.DataMemTest.DoesNotWriteWhenDisabled ...................................   Passed    0.01 sec
+      Start 19: data_mem.DataMemTest.WaitsForRisingClockEdge
+19/44 Test #19: data_mem.DataMemTest.WaitsForRisingClockEdge ....................................   Passed    0.01 sec
+      Start 20: data_mem.DataMemTest.OnlyChangesEnabledBytes
+20/44 Test #20: data_mem.DataMemTest.OnlyChangesEnabledBytes ....................................   Passed    0.01 sec
+      Start 21: data_mem.DataMemTest.ReadsOverlappingBytesWithoutAClockEdge
+21/44 Test #21: data_mem.DataMemTest.ReadsOverlappingBytesWithoutAClockEdge .....................   Passed    0.01 sec
+      Start 22: data_mem.DataMemTest.ByteStoreAtOffsetPreservesNeighbours
+22/44 Test #22: data_mem.DataMemTest.ByteStoreAtOffsetPreservesNeighbours .......................   Passed    0.01 sec
+      Start 23: data_mem.DataMemTest.ReadsAndWritesAtMemoryBoundaries
+23/44 Test #23: data_mem.DataMemTest.ReadsAndWritesAtMemoryBoundaries ...........................   Passed    0.01 sec
+      Start 24: instr_mem.InstrMemTest.ReadsFirstInstructionAtBaseAddress
+24/44 Test #24: instr_mem.InstrMemTest.ReadsFirstInstructionAtBaseAddress .......................   Passed    0.12 sec
+      Start 25: instr_mem.InstrMemTest.ReadsNextInstructionFourBytesLater
+25/44 Test #25: instr_mem.InstrMemTest.ReadsNextInstructionFourBytesLater .......................   Passed    0.03 sec
+      Start 26: instr_mem.InstrMemTest.CanReturnToAnEarlierAddress
+26/44 Test #26: instr_mem.InstrMemTest.CanReturnToAnEarlierAddress ..............................   Passed    0.03 sec
+      Start 27: load_store.LoadStoreTest.SignedByteLoadsUseBitSevenAsTheSign
+27/44 Test #27: load_store.LoadStoreTest.SignedByteLoadsUseBitSevenAsTheSign ....................   Passed    0.01 sec
+      Start 28: load_store.LoadStoreTest.SignedHalfwordLoadsUseBitFifteenAsTheSign
+28/44 Test #28: load_store.LoadStoreTest.SignedHalfwordLoadsUseBitFifteenAsTheSign ..............   Passed    0.00 sec
+      Start 29: load_store.LoadStoreTest.UnsignedLoadsFillUpperBitsWithZero
+29/44 Test #29: load_store.LoadStoreTest.UnsignedLoadsFillUpperBitsWithZero .....................   Passed    0.01 sec
+      Start 30: load_store.LoadStoreTest.WordLoadsKeepAllBits
+30/44 Test #30: load_store.LoadStoreTest.WordLoadsKeepAllBits ...................................   Passed    0.01 sec
+      Start 31: load_store.LoadStoreTest.StoresSelectTheRightNumberOfBytes
+31/44 Test #31: load_store.LoadStoreTest.StoresSelectTheRightNumberOfBytes ......................   Passed    0.01 sec
+      Start 32: load_store.LoadStoreTest.DisablingStoresClearsTheByteMask
+32/44 Test #32: load_store.LoadStoreTest.DisablingStoresClearsTheByteMask .......................   Passed    0.01 sec
+      Start 33: load_store.LoadStoreTest.InvalidSizeUsesDefaultOutputs
+33/44 Test #33: load_store.LoadStoreTest.InvalidSizeUsesDefaultOutputs ..........................   Passed    0.01 sec
+      Start 34: sign_extend.SignExtendTest.BoundaryAndSignBitPatterns
+34/44 Test #34: sign_extend.SignExtendTest.BoundaryAndSignBitPatterns ...........................   Passed    0.01 sec
+      Start 35: sign_extend.SignExtendTest.MinimumAndMaximumSignedOffsets
+35/44 Test #35: sign_extend.SignExtendTest.MinimumAndMaximumSignedOffsets .......................   Passed    0.00 sec
+      Start 36: sign_extend.SignExtendTest.InvalidSelectorReturnsZero
+36/44 Test #36: sign_extend.SignExtendTest.InvalidSelectorReturnsZero ...........................   Passed    0.00 sec
+      Start 37: sign_extend.SignExtendTest.DeterministicRandomBitFieldComparison
+37/44 Test #37: sign_extend.SignExtendTest.DeterministicRandomBitFieldComparison ................   Passed    0.01 sec
+      Start 38: top.CpuIntegration.StoreLoadAndUseOnConsecutiveCycles
+38/44 Test #38: top.CpuIntegration.StoreLoadAndUseOnConsecutiveCycles ...........................   Passed    0.01 sec
+      Start 39: top.CpuIntegration.BranchesSelectWhichStoresExecute
+39/44 Test #39: top.CpuIntegration.BranchesSelectWhichStoresExecute .............................   Passed    0.01 sec
+      Start 40: top.CpuIntegration.EncodesSampleDeltasAndStoresStatusBytes
+40/44 Test #40: top.CpuIntegration.EncodesSampleDeltasAndStoresStatusBytes ......................   Passed    0.01 sec
+      Start 41: top.CpuIntegration.JumpsRedirectThePcAndWriteLinkAddresses
+41/44 Test #41: top.CpuIntegration.JumpsRedirectThePcAndWriteLinkAddresses ......................   Passed    0.01 sec
+      Start 42: top.CpuIntegration.ResetRestartsTheF1Lights
+42/44 Test #42: top.CpuIntegration.ResetRestartsTheF1Lights .....................................   Passed    0.01 sec
+      Start 43: top.CpuIntegration.F1LightsRunThroughACompleteSequence
+43/44 Test #43: top.CpuIntegration.F1LightsRunThroughACompleteSequence ..........................   Passed    0.04 sec
+      Start 44: top.CpuIntegration.NestedCCallsRestoreTheStackAndReturnTheArraySum
+44/44 Test #44: top.CpuIntegration.NestedCCallsRestoreTheStackAndReturnTheArraySum ..............   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 44
+
+Total Test time (real) =   0.53 sec

@@ -1,173 +1,100 @@
-# RISC-V-Team7
+# RISC-V Team 7: Single-Cycle RV32I CPU
+
+This branch holds our first CPU, the single-cycle version. It implements the full RV32I base set, apart from FENCE, ECALL/EBREAK and CSR. The project overview, pipelined and cache branches, personal statements and AI usage declaration are on the [`main` branch](../../tree/main).
+
+| Test | Result |
+|---|---|
+| Provided tests `tb/asm` (`make verify`) | All 5 tests pass ([full results](tb/test_out.log)) |
+| Reference PDF program on Vbuddy (`make pdf`) | <!-- TODO: link to evidence --> |
+| F1 starting lights on Vbuddy (`make f1`) | <!-- TODO: link to evidence --> |
+| Our own tests (`make test`) | All 44 tests pass ([full results](verification/test_results.log)). |
 
 ## Quick start
 
-Everything runs through `make`, which drives CMake. It works on Linux, macOS
-and Windows WSL.
-
-```sh
-make deps      # one-off: install dependencies with apt-get or Homebrew
-make verify    # run the provided verification tests (tb/asm) with tb/doit.sh
-make f1        # run our F1 starting-lights program on the Vbuddy
-make pdf       # run the reference PDF program on the Vbuddy
-make check     # run our own tests and the provided verification tests
-```
-
-## Commands
+Everything runs through `make`, which drives CMake. It works on Linux, macOS and Windows WSL.
 
 ```text
-Provided verification tests (tb/)
-  make verify                                run tb/doit.sh: every test in tb/tests/verify.cpp
-  make verify VERIFY_TESTS=tb/tests/verify.cpp   run specific testbench files
-
-Programs on the Vbuddy
-  make f1                                    F1 starting lights (tb/f1/f1.S)
-  make f1 F1_HZ=4000                         ... with a faster simulated clock (default 830 Hz)
-  make pdf                                   reference program tb/reference/pdf.s on gaussian data
-  make pdf DIST=noisy                        ... on tb/reference/<DIST>.mem (gaussian, noisy, triangle)
-
-Our tests (verification/)
-  make  /  make test                         build and run every testbench
-  make test TEST=top                         build and run one module's testbench
-
-Other
-  make check                                 make test, then make verify
-  make clean                                 delete build/ and the tb/doit.sh output
+make deps                  one-off: install dependencies (apt-get or Homebrew)
+make verify                provided tests (tb/doit.sh)
+make test [TEST=top]       our tests, or a single module's
+make check                 make test, then make verify
+make f1 [F1_HZ=4000]       F1 starting lights on the Vbuddy (default 830 Hz)
+make pdf [DIST=noisy]      reference PDF program on gaussian / noisy / triangle data
+make clean                 delete build/ and the tb/doit.sh output
 ```
 
-`BUILD=path` changes the build directory (default `build/`).
+## Design
 
-## Provided verification tests (`tb/`)
+### Instruction set
 
-`make verify` runs the lecturers' `tb/doit.sh` script unchanged. It verilates
-`rtl/top.sv` with `tb/tests/verify.cpp`, assembles each program in `tb/asm`,
-and checks the value of `a0` after running it. The make target also fails if
-any test fails, since `doit.sh` itself always exits successfully.
+| Group | Instructions | Format |
+|---|---|---|
+| Register–register ALU | `ADD SUB AND OR XOR SLL SRL SRA SLT SLTU` | R |
+| Register–immediate ALU | `ADDI ANDI ORI XORI SLLI SRLI SRAI SLTI SLTIU` | I |
+| Loads | `LB LH LW LBU LHU` | I |
+| Stores | `SB SH SW` | S |
+| Branches | `BEQ BNE BLT BGE BLTU BGEU` | B |
+| Jumps | `JAL` / `JALR` | J / I |
+| Upper immediate | `LUI AUIPC` | U |
 
-- Test log: `tb/test_out.log`
-- Per-test waveform, hex and disassembly: `tb/test_out/<test>/`
+### Microarchitecture
 
-The script relies on the following, which the RTL provides:
+![Single-cycle Datapath](images/datapath.png)
 
-- `top` has the ports `clk`, `rst`, `trigger` and `a0`. `trigger` is unused
-  because the F1 sequence starts automatically.
-- `instr_mem` loads `program.hex`, and `data_mem` loads `data.hex` at
-  `0x10000`, both from the working directory.
-- The RTL is lint-clean under `verilator -Wall`. The script treats warnings as
-  errors.
+As an example, `lbu x5, 3(x6)` passes through every block:
 
-## Running on the Vbuddy
+1. `instr_mem` fetches the instruction at `PC`, and `control_unit` decodes it as an I-type load.
+2. `regfile` reads `x6`, and the ALU adds the sign-extended immediate to give the address.
+3. `data_mem` reads the word at that address. `load_store` picks out the byte using `addr[1:0]` and zero-extends it.
+4. The result mux writes that value to `x5`, and `PC` moves to `PC + 4`.
 
-Put your Vbuddy's serial port (for example `/dev/ttyUSB0`) on the first line
-of `vbuddy/vbuddy.cfg`, followed by a newline. `make f1` and `make pdf` run the
-simulator from `vbuddy/` so the driver finds this file. Press Ctrl+C to stop a
-run.
+Branches take a different route at the end: `branch_unit` compares `rs1` and `rs2` and decides whether `PC` becomes `PC + imm`.
 
-- **`make f1`** runs `tb/f1/f1.S`. Bits 7:0 of `a0` drive the light bar and
-  the 7-segment display. The simulation is paced to `F1_HZ` cycles per second
-  so the light timing can be seen. The Vbuddy flag button drives the CPU's
-  `trigger` input.
-  At 830 Hz, the lights come on about one second apart, with a pseudo-random
-  all-on hold of up to about five seconds. The terminal logs the elapsed
-  milliseconds and simulated CPU cycles for each change, the LED mask in
-  `a0`, the random state in `s1`, and the delay loop count in `t5`.
-- **`make pdf`** runs `tb/reference/pdf.s` with `tb/reference/<DIST>.mem`
-  loaded at `0x10000`. The PDF is built at full speed. Each bin the display
-  loop loads into `a0` is then plotted, as the reference document asks.
+### Design decisions
 
-Both use `vbuddy/vbuddy_cpu.cpp`, which is built as `build/vbuddy_cpu`.
+- **Byte-addressed memories.** `load_store` handles access size, sign extension and byte enables, so `data_mem` stays simple.
+- **Separate branch decision.** `control_unit` only signals that an instruction is a branch (`PC_BRANCH`). `branch_unit` decides whether it is taken, which keeps the comparison logic out of the decoder.
+- **Shared types.** Enums and `instruction_t` live in `rtl/types.sv`, so every module decodes fields the same way.
+- **Program loading.** The memories load `program.hex` / `data.hex` for `tb/doit.sh`, or `+PROGRAM=` / `+DATA=` in our own builds.
+
+## Evidence
+
+### Provided tests
+
+<!-- TODO: gtest summary from tb/results/verify.log + link -->
+
+### Reference program (PDF)
+
+<!-- TODO: one Vbuddy screenshot per DIST (gaussian / noisy / triangle). Say whether pdf.s was modified, and that sine.mem is not in tb/reference. -->
+
+### F1 starting lights
+
+At the default `F1_HZ = 830`, the lights come on about one second apart, then stay on for a pseudo-random time of up to about five seconds. `a0[7:0]` drives the light bar and the 7-segment display.
+
+<!-- TODO: video link (tb/f1/) + one line on how the random delay is generated -->
+
+### Our own tests
+
+<!-- TODO: one or two lines on module-level vs CPU-level coverage. Link tb/results/unit_tests.log. -->
+Full details are in [`verification/README.md`](verification/README.md).
 
 ## Repository layout
 
 ```text
-rtl/                 the CPU (top.sv is the top module)
-tb/                  submission folder: provided tests (asm/, tests/, doit.sh), reference
-                     program and data (reference/), and our F1 program (f1/f1.S)
-verification/        our own tests
-  asm/, c/           test programs, compiled to build/programs/<name>/
-  runtime/           start-up and halt code linked into those programs
-  tests/<module>/    GoogleTest testbench for each RTL module
-  tests/waves.hpp    current_test_trace_path(): per-test waveform path for any testbench
-include/             C++ simulation helpers shared by the tests and the Vbuddy runner
-  simulator.hpp      clocked Verilator simulation with optional FST waveform
-  cpu.hpp            CpuSim, reset(), CpuView (PC, registers, instruction memory)
-  program.hpp        find, build and look up labels in compiled programs
-  riscv.hpp          register names
-vbuddy/              Vbuddy driver and vbuddy_cpu.cpp (make f1 / make pdf)
+rtl/            the CPU (top.sv is the top module). Authorship is in rtl/README.md
+tb/             provided tests, reference program, F1 program, evidence and results
+verification/   our own tests
+include/        C++ simulation helpers shared by the tests and the Vbuddy runner
+vbuddy/         Vbuddy driver and vbuddy_cpu.cpp
 ```
 
-Nothing in `include/` depends on GoogleTest. The test-only parts, such as the
-`CpuTestbench` fixture and the `EXPECT_REG` macros, live in
-`verification/tests/top/cpu_testbench.hpp`.
+## Team
 
-## Our tests (`verification/`)
-
-Each folder `verification/tests/<module>/` is verilated with `<module>` as the
-top module and built as the target `<module>_test`. Every GoogleTest case is
-registered with CTest as `<module>.<Suite>.<Test>`, so you can also filter
-directly, e.g. `ctest --test-dir build -R top.`. Waveforms are written to
-`build/waves/<module>/`.
-
-Each RTL module is verilated once, into the library `<module>_model`. The
-`top_test` testbench and `vbuddy_cpu` both link the same `top_model`.
-
-### Testing a program on the CPU
-
-These sources are compiled to `build/programs/<name>/<name>.{elf,hex,dis}`:
-
-- every `verification/asm/*.S` and `verification/c/*.c` file
-- `tb/f1/f1.S` and `tb/reference/pdf.s`
-
-In CMake builds, `instr_mem` loads the file given by the `+PROGRAM=<file>`
-plusarg, so one test binary can run any program:
-
-```cpp
-TEST_F(CpuTestbench, NestedCallsReturnTheArraySum) {
-    load_cpu("nested_calls_array");   // verification/c/nested_calls_array.c
-    run_until_halt();
-    EXPECT_REG("a0", 20);
-}
-```
-
-To add one, drop a new `.S`/`.c` file in `verification/asm` or
-`verification/c`, add a `TEST_F` under `verification/tests/top/`, and run
-`make test TEST=top`. Program names must be unique across all of these
-folders.
-
-Outside of tests, the same helpers drive the CPU directly:
-
-```cpp
-CpuSim sim({.program = Program::program_path("pdf"), .data = "tb/reference/gaussian.mem"});
-reset(sim);
-while (CpuView(sim.get()).pc() != Program::symbol_address("pdf", "display")) sim.tick();
-```
-
-`+PROGRAM=` and `+DATA=` only work in CMake builds, which define
-`USE_PLUSARGS`. `tb/doit.sh` builds without it because Verilator aborts on
-`$value$plusargs` when the C++ testbench never calls `commandArgs()`.
+<!-- TODO: names + one-line role each, linking to personal statements on main -->
 
 ## Dependencies
 
-You need:
+You need CMake ≥ 3.20, Verilator 5, GoogleTest and a RISC-V GCC toolchain. Either `riscv64-unknown-elf-*` or `riscv64-elf-*` works, but `tb/doit.sh` needs the `-unknown-elf` name.
 
-- CMake ≥ 3.20
-- Verilator 5
-- GoogleTest
-- a RISC-V GCC toolchain: `riscv64-unknown-elf-*` on Debian/Ubuntu or
-  `riscv64-elf-*` on Homebrew (either is detected)
-
-`tb/doit.sh` uses `riscv64-unknown-elf-*` by name.
-
-Build the testbenches with a native C++ compiler. CMake finds the RISC-V
-cross-compiler separately for the programs. If the build cache points at the
-cross-compiler, configure a fresh build directory:
-
-```sh
-CXX=g++ make BUILD=build/native-tests
-```
-
-If your package manager supplies Verilator 4, install Verilator 5 and set
-`VERILATOR_ROOT` to the directory containing its `verilator-config.cmake`
-before running CMake. For an extracted package, pass
-`-DVERILATOR_BIN=/path/to/verilator_bin` on the initial CMake configure if
-the binary is outside the default search paths.
+- If the build cache picks up the cross-compiler, use a fresh build directory: `CXX=g++ make BUILD=build/native-tests`.
+- If your package manager only has Verilator 4, install Verilator 5 and set `VERILATOR_ROOT`, or pass `-DVERILATOR_BIN=...` when you first run CMake.

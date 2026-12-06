@@ -3,6 +3,7 @@
 # Our tests (verification/, via CMake + GoogleTest)
 #   make                                     compile the programs, build and run all our tests
 #   make test TEST=top                       build and run one module's testbench
+#   make results                             run every test and save the results to verification/test_results.log
 #   (programs are compiled to build/programs/ automatically by anything that needs them)
 #
 # Lecturers' verification tests (tb/, via their tb/doit.sh script)
@@ -33,9 +34,12 @@ DIST_FILE   = tb/reference/$(DIST).mem
 # Run from vbuddy/ because the Vbuddy driver reads vbuddy.cfg from the working directory.
 VBUDDY_RUN  = cd vbuddy && "$(abspath $(BUILD))/vbuddy_cpu"
 
+# Saved results of our tests (committed, linked from the README)
+RESULTS_LOG = verification/test_results.log
+
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check vbuddy f1 pdf deps clean
+.PHONY: all configure test results verify check vbuddy f1 pdf deps clean
 
 all: test
 
@@ -45,6 +49,18 @@ configure:
 test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
 	ctest --test-dir "$(BUILD)" --output-on-failure $(if $(TEST),-R '^$(TEST)\.')
+
+# Runs every test in verification/ and saves the ctest summary (one line per test, plus the
+# output of any failure) to $(RESULTS_LOG). The log is written even if tests fail, and starts
+# with the commit tested, so commit your changes first.
+results: configure
+	+cmake --build "$(BUILD)" --target tests
+	@{ echo "Commit: $$(git rev-parse --short HEAD)$$(git diff --quiet HEAD -- . ':!$(RESULTS_LOG)' || echo ' + uncommitted changes')"; \
+	   echo "Date:   $$(date -u '+%Y-%m-%d %H:%M UTC')"; echo; \
+	   ctest --test-dir "$(BUILD)" --output-on-failure 2>&1 | sed 's|$(CURDIR)/||g'; } > $(RESULTS_LOG)
+	@tail -n 3 $(RESULTS_LOG)
+	@grep -q '^100% tests passed' $(RESULTS_LOG) || { echo "results: some tests FAILED, see $(RESULTS_LOG)" >&2; exit 1; }
+	@echo "results: saved to $(RESULTS_LOG)"
 
 # Runs the lecturers' script exactly as they will: it verilates rtl/top.sv with
 # tb/tests/verify.cpp and leaves waveforms, hex and disassembly in tb/test_out/<test>/.
