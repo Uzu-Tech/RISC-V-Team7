@@ -1,6 +1,8 @@
 module execute
     import types::*;
 (
+    input  logic            clk,
+    input  logic            rst,
     input  decode_data_t    decoded_E,
     input  writeback_data_t result_M,
     input  writeback_data_t result_W,
@@ -13,7 +15,9 @@ module execute
     localparam logic [1:0] FROM_MEMORY = 2'b10;
     localparam logic [1:0] FROM_WRITEBACK = 2'b01;
     logic [1:0] forward_a, forward_b;
-    logic [31:0] rs1_forwarded, rs2_forwarded, alu_operand_b;
+    logic [31:0] rs1_forwarded, rs2_forwarded, alu_operand_b, alu_result;
+    logic signed_overflow, fault;
+    logic [31:0] mcause;
 
     forwarding_unit u_forwarding_unit (
         .rs1_ex           (decoded_E.rs1),
@@ -49,8 +53,20 @@ module execute
         .ALU_Ctrl (decoded_E.alu_ctrl),
         .ALU_op1  (rs1_forwarded),
         .ALU_op2  (alu_operand_b),
-        .ALU_out  (executed_E.alu_result)
+        .ALU_out  (alu_result)
     );
+
+    // Addition can overflow for equal operand signs, subtraction for opposite signs.
+    // In either case the wrapped result has the opposite sign to the first operand.
+    always_comb begin
+        signed_overflow = 1'b0;
+        if (decoded_E.check_overflow && (alu_result[31] != rs1_forwarded[31])) begin
+            if (decoded_E.alu_ctrl == ALU_SUB)
+                signed_overflow = rs1_forwarded[31] != alu_operand_b[31];
+            else
+                signed_overflow = rs1_forwarded[31] == alu_operand_b[31];
+        end
+    end
 
     branch_unit u_branch_unit (
         .pc          (decoded_E.pc),
@@ -63,7 +79,19 @@ module execute
         .redirect_pc (redirect_pc)
     );
 
-    assign executed_E.valid = decoded_E.valid;
+    exception_unit u_exception_unit (
+        .clk      (clk),
+        .rst      (rst),
+        .valid    (decoded_E.valid),
+        .illegal  (decoded_E.illegal),
+        .overflow (signed_overflow),
+        .fault    (fault),
+        .mcause   (mcause)
+    );
+
+    // A fault skips this instruction. The following instruction proceeds normally.
+    assign executed_E.valid = decoded_E.valid && !fault;
+    assign executed_E.alu_result = decoded_E.read_mcause ? mcause : alu_result;
     assign executed_E.store_data = rs2_forwarded;
     assign executed_E.pc = decoded_E.pc;
     assign executed_E.imm = decoded_E.imm;

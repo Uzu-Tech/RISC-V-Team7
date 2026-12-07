@@ -80,6 +80,8 @@ module top
     );
 
     execute u_execute (
+        .clk              (clk),
+        .rst              (rst),
         .decoded_E        (decoded_E),
         .result_M         (result_M),
         .result_W         (result_W),

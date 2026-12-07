@@ -3,6 +3,7 @@
 # Our tests (verification/, via CMake + GoogleTest)
 #   make                                     compile the programs, build and run all our tests
 #   make test TEST=top                       build and run one module's testbench
+#   make test-exceptions                     show the exception causes recorded by the CPU
 #   (programs are compiled to build/programs/ automatically by anything that needs them)
 #
 # Lecturers' verification tests (tb/, via their tb/doit.sh script)
@@ -40,7 +41,7 @@ DIST_FILE   = tb/reference/$(DIST).mem
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check bench vbuddy f1 pdf vbuddy-cfg deps clean
+.PHONY: all configure test test-exceptions verify check bench vbuddy f1 pdf vbuddy-cfg deps clean
 
 all: test
 
@@ -50,6 +51,11 @@ configure:
 test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
 	ctest --test-dir "$(BUILD)" --output-on-failure $(if $(TEST),-R '^$(TEST)\.')
+
+test-exceptions:
+	@mkdir -p "$(BUILD)/exceptions"
+	verilator --binary --timing -Wfuture-IMPLICITSTATIC -Wno-IMPLICITSTATIC -Irtl -y rtl --top-module exception_tb --Mdir "$(BUILD)/exceptions" rtl/top.sv verification/exception_tb.sv
+	"$(BUILD)/exceptions/Vexception_tb"
 
 # Runs the lecturers' script exactly as they will: it verilates rtl/top.sv with
 # tb/tests/verify.cpp and leaves waveforms, hex and disassembly in tb/test_out/<test>/.

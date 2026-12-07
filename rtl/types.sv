@@ -53,8 +53,11 @@ package types;
         OPCODE_LUI   = 7'b0110111,
         OPCODE_AUIPC = 7'b0010111,
         OPCODE_JALR = 7'b1100111,
-        OPCODE_JAL  = 7'b1101111
+        OPCODE_JAL  = 7'b1101111,
+        OPCODE_SYSTEM = 7'b1110011
     } opcode_t;
+
+    localparam logic [2:0] FUNCT3_CSRRS = 3'b010;
 
     // funct3 for OP / OP-IMM
     typedef enum logic [2:0] {
@@ -124,6 +127,9 @@ package types;
         logic        mem_write;   // Enables the data-memory write in Memory.
         mem_size_t   mem_size;    // Selects byte, halfword, or word access.
         logic        mem_signed;  // Sign-extends narrow loads when high.
+        logic        illegal;
+        logic        check_overflow; // Signed integer ADD, ADDI or SUB.
+        logic        read_mcause; // Reads the last exception outcome without changing it.
     } decode_data_t;
 
     // Execute output saved by EX/MEM.
