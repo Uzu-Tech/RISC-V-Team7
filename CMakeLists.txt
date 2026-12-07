@@ -64,11 +64,14 @@ endfunction()
 #   verification/asm, verification/c   our test programs
 #   tb/f1/f1.S                         F1 program (`make f1`, also tested in verification/tests/top)
 #   tb/reference/pdf.s                 lecturers' reference program (`make pdf`)
+#   bench/programs                     benchmark programs (`make bench`)
 set(PROGRAM_DIR "${CMAKE_BINARY_DIR}/programs")
 file(GLOB ALL_PROGRAM_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/verification/asm/*.S"
     "${CMAKE_SOURCE_DIR}/verification/asm/*.s"
-    "${CMAKE_SOURCE_DIR}/verification/c/*.c")
+    "${CMAKE_SOURCE_DIR}/verification/c/*.c"
+    "${CMAKE_SOURCE_DIR}/bench/programs/*.S"
+    "${CMAKE_SOURCE_DIR}/bench/programs/*.c")
 list(APPEND ALL_PROGRAM_SOURCES
     "${CMAKE_SOURCE_DIR}/tb/f1/f1.S"
     "${CMAKE_SOURCE_DIR}/tb/reference/pdf.s")
@@ -134,6 +137,11 @@ add_executable(vbuddy_cpu
     "${CMAKE_SOURCE_DIR}/vbuddy/vbuddy_device.cpp")
 target_include_directories(vbuddy_cpu PRIVATE "${CMAKE_SOURCE_DIR}/vbuddy")
 target_link_libraries(vbuddy_cpu PRIVATE top_model)
+
+# Benchmark runner: performance counters for each program in bench/bench_cpu.cpp (`make bench`).
+add_executable(bench_cpu "${CMAKE_SOURCE_DIR}/bench/bench_cpu.cpp")
+target_link_libraries(bench_cpu PRIVATE top_model)
+target_compile_definitions(bench_cpu PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 # GoogleTest testbenches: verification/tests/<module>/*.cpp -> <module>_test, with <module> as the
 # verilated top. Each gtest case is its own ctest entry, e.g. "top.CpuIntegration.F1Lights...".

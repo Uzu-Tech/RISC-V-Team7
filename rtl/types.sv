@@ -99,8 +99,13 @@ package types;
         RESULT_PC4    = 3'b100
     } result_src_t;
 
+    // Every pipeline register carries `valid`: 1 for a real instruction, 0 for a bubble
+    // (reset, flush or stall). Writes are gated by it, and the testbenches use it to see
+    // which instructions retire.
+
     // Decode output saved by ID/EX.
     typedef struct packed {
+        logic        valid;       // A real instruction, not a bubble.
         logic [31:0] pc;          // Instruction address for PC-relative operations.
         logic [31:0] imm;         // Immediate after sign extension.
         logic [31:0] rs1_value;   // Value read from the first source register.
@@ -123,6 +128,7 @@ package types;
 
     // Execute output saved by EX/MEM.
     typedef struct packed {
+        logic        valid;
         logic [31:0] alu_result;  // Arithmetic result or data-memory address.
         logic [31:0] store_data;  // Forwarded rs2 value for stores.
         logic [31:0] pc;

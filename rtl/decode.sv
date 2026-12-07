@@ -3,6 +3,7 @@ module decode
 (
     input  instruction_t    instr_D,
     input  logic [31:0]      pc_D,
+    input  logic             valid_D,
     input  logic [31:0]      rs1_read_D,
     input  logic [31:0]      rs2_read_D,
     input  writeback_data_t result_W,
@@ -32,6 +33,7 @@ module decode
         .sign_extended_imm(decoded_D.imm)
     );
 
+    assign decoded_D.valid = valid_D;
     assign decoded_D.pc = pc_D;
     assign decoded_D.rs1 = instr_D.rs1;
     assign decoded_D.rs2 = instr_D.rs2;

@@ -10,6 +10,10 @@
 #   make verify VERIFY_TESTS=tb/tests/verify.cpp   run specific testbench files
 #   make check                               make test + make verify
 #
+# Benchmarks (bench/, separate from the tests)
+#   make bench                               run every benchmark, print CPI, stalls, branch accuracy, ...
+#                                            and save them to bench/results.md
+#
 # Programs on the Vbuddy (needs vbuddy.cfg in the repo root, see vbuddy.cfg.example)
 #   make f1                                  F1 starting lights (tb/f1/f1.S)
 #   make f1 F1_HZ=4000                       ... with a different simulated clock speed
@@ -26,6 +30,9 @@ TEST    ?=
 # Lecturers' flow
 VERIFY_TESTS ?=
 
+# Benchmarks
+BENCH_RESULTS ?= bench/results.md
+
 # Vbuddy programs
 F1_HZ      ?= 830
 DIST       ?= gaussian
@@ -33,7 +40,7 @@ DIST_FILE   = tb/reference/$(DIST).mem
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check vbuddy f1 pdf vbuddy-cfg deps clean
+.PHONY: all configure test verify check bench vbuddy f1 pdf vbuddy-cfg deps clean
 
 all: test
 
@@ -54,6 +61,10 @@ verify:
 	else echo "verify: all lecturer tests passed"; fi
 
 check: test verify
+
+bench: configure
+	+cmake --build "$(BUILD)" --target bench_cpu
+	"$(BUILD)/bench_cpu" "$(BENCH_RESULTS)"
 
 vbuddy: configure
 	+cmake --build "$(BUILD)" --target vbuddy_cpu

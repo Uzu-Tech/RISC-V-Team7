@@ -63,6 +63,7 @@ module execute
         .redirect_pc (redirect_pc)
     );
 
+    assign executed_E.valid = decoded_E.valid;
     assign executed_E.store_data = rs2_forwarded;
     assign executed_E.pc = decoded_E.pc;
     assign executed_E.imm = decoded_E.imm;

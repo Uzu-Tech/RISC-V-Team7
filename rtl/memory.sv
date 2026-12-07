@@ -23,7 +23,7 @@ module memory
         .mem_signed  (executed_M.mem_signed),
         .read_data   (read_data),
         .store_data  (executed_M.store_data),
-        .mem_write   (executed_M.mem_write && !rst),
+        .mem_write   (executed_M.mem_write && executed_M.valid && !rst),
         .load_data   (load_data),
         .write_data  (write_data),
         .byte_enable (byte_enable)
@@ -39,7 +39,12 @@ module memory
         endcase
     end
 
-    assign result_M = '{value: result_value, rd: executed_M.rd, reg_write: executed_M.reg_write};
+    // A bubble never writes, even if its control bits were left set.
+    assign result_M = '{
+        value:     result_value,
+        rd:        executed_M.rd,
+        reg_write: executed_M.reg_write && executed_M.valid
+    };
     // A dependent instruction stalls for one cycle and forwards a load from Write Back.
     assign mem_result_ready = executed_M.result_src != RESULT_MEM;
 

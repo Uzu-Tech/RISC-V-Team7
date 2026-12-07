@@ -91,35 +91,24 @@ int run_pdf(const std::string& data) {
     constexpr std::size_t MAX_BUILD_CYCLES = 10'000'000;
 
     // a0 holds a bin value once `LBU a0, base_pdf(a1)`, the first instruction of _loop3, has
-    // written back. The CPU is pipelined, so follow instructions through the Memory stage
-    // (where only instructions on the real path arrive) rather than watching the fetch PC.
-    const std::uint32_t display_pc = Program::symbol_address("pdf", "display");
-    const std::uint32_t lbu_pc = Program::symbol_address("pdf", "_loop3");
-
-    CpuSim sim({.program = Program::program_path("pdf"), .data = data});
-    reset(sim);
-    const auto mem_stage_pc = [&] { return CpuView(sim.get()).mem_stage_pc(); };
+    // retired. The CPU is pipelined, so CpuRunner follows instructions as they retire rather
+    // than watching the fetch PC.
+    CpuRunner cpu("pdf", {.data = data});
+    const std::uint32_t lbu_pc = cpu.label_pc("_loop3");
 
     // Run init + build at full speed; nothing is plotted until display is reached.
-    while (mem_stage_pc() != display_pc) {
-        sim.tick();
-        if (sim.cycles() > MAX_BUILD_CYCLES)
-            throw std::runtime_error("pdf: display never reached after " +
-                                     std::to_string(MAX_BUILD_CYCLES) + " cycles");
-    }
-    std::cout << "pdf: built in " << sim.cycles() << " cycles, plotting\n";
+    if (!cpu.run_to_label("display", MAX_BUILD_CYCLES))
+        throw std::runtime_error("pdf: display never reached after " +
+                                 std::to_string(MAX_BUILD_CYCLES) + " cycles");
+    std::cout << "pdf: built in " << cpu.sim().cycles() << " cycles, plotting\n";
 
     Vbuddy vbuddy;
     vbuddy.header("PDF: " + std::filesystem::path(data).stem().string());
-    std::uint32_t in_writeback = 0;  // PC of the instruction in Write Back
     while (!vbuddy.stop_requested()) {
-        const auto entering_writeback = mem_stage_pc();
-        sim.tick();
-        if (in_writeback == lbu_pc) {  // the LBU just wrote a0
-            vbuddy.plot(static_cast<int>(sim->a0), 0, 255);
-            vbuddy.cycle(static_cast<int>(sim.cycles()));
+        if (cpu.tick() && cpu.retired_pc() == lbu_pc) {  // the LBU just wrote a0
+            vbuddy.plot(static_cast<int>(cpu.sim()->a0), 0, 255);
+            vbuddy.cycle(static_cast<int>(cpu.sim().cycles()));
         }
-        in_writeback = entering_writeback;
     }
     return 0;
 }

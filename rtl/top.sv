@@ -13,6 +13,7 @@ module top
 );
     logic [31:0] PC /* verilator public_flat_rd */;
     logic [31:0] instr_F, pc_D;
+    logic        valid_D;
     instruction_t instr_D;
     logic [31:0] rs1_read_D, rs2_read_D;
 
@@ -21,10 +22,19 @@ module top
     execute_data_t executed_E, executed_M;
     writeback_data_t result_M, result_W;
 
+    // The instruction in Write Back, which retires (its register write lands) on the next
+    // clock edge. Only read by the testbenches and Vbuddy runner (include/cpu.hpp).
+    logic        retire_valid /* verilator public_flat_rd */;
+    logic [31:0] retire_pc    /* verilator public_flat_rd */;
+
     logic redirect;
     logic [31:0] redirect_pc;
     logic stall_if, stall_id, flush_id, flush_ex;
     logic mem_result_ready;
+
+    // For perf counter
+    logic load_use;
+    logic branch_instr;
 
     fetch u_fetch (
         .clk         (clk),
@@ -47,12 +57,14 @@ module top
         .pc_F     (PC),
 
         .instr_D  (instr_D),
-        .pc_D     (pc_D)
+        .pc_D     (pc_D),
+        .valid_D  (valid_D)
     );
 
     decode u_decode (
         .instr_D    (instr_D),
         .pc_D       (pc_D),
+        .valid_D    (valid_D),
         .rs1_read_D (rs1_read_D),
         .rs2_read_D (rs2_read_D),
         .result_W   (result_W),
@@ -96,7 +108,11 @@ module top
         .clk      (clk),
         .rst      (rst),
         .result_M (result_M),
-        .result_W (result_W)
+        .valid_M  (executed_M.valid),
+        .pc_M     (executed_M.pc),
+        .result_W (result_W),
+        .valid_W  (retire_valid),
+        .pc_W     (retire_pc)
     );
 
     writeback u_writeback (
@@ -120,7 +136,21 @@ module top
         .stall_if          (stall_if),
         .stall_id          (stall_id),
         .flush_id          (flush_id),
-        .flush_ex          (flush_ex)
+        .flush_ex          (flush_ex),
+        .load_use          (load_use)
+    );
+
+    // Every branch and jump, counted once as it resolves in Execute (where `redirect` comes from).
+    // Bubbles, including flushed wrong-path instructions, have valid = 0.
+    assign branch_instr = decoded_E.valid && decoded_E.pc_src != PC_PLUS4;
+
+    perf_counter u_perf_counter (
+        .clk            (clk),
+        .rst            (rst),
+        .retired_instr  (retire_valid),
+        .load_use_stall (load_use),
+        .branch_instr   (branch_instr),
+        .mispredict     (redirect)
     );
 
 endmodule

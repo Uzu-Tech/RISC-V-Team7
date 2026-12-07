@@ -9,6 +9,7 @@ build/
 __pycache__/
 # Vbuddy serial port is per machine (copy vbuddy.cfg.example)
 vbuddy.cfg
+.cache
 
 # tb/doit.sh output
 tb/test_out/
