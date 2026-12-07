@@ -120,10 +120,10 @@ In CMake builds, `instr_mem` loads the file given by the `+PROGRAM=<file>`
 plusarg, so one test binary can run any program:
 
 ```cpp
-TEST_F(CpuTestbench, NestedCallsReturnTheArraySum) {
-    load_cpu("nested_calls_array");   // verification/c/nested_calls_array.c
+TEST_F(CpuTestbench, RecursiveFibonacci) {
+    load_cpu("fibonacci");   // verification/c/fibonacci.c
     run_until_halt();
-    EXPECT_REG("a0", 20);
+    EXPECT_REG("a0", 55);
 }
 ```
 

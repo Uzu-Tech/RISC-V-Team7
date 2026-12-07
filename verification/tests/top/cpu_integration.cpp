@@ -116,9 +116,9 @@ TEST_F(CpuIntegration, F1LightsRunThroughACompleteSequence) {
     }
 }
 
-TEST_F(CpuIntegration, NestedCCallsRestoreTheStackAndReturnTheArraySum) {
-    load_cpu("nested_calls_array");
+TEST_F(CpuIntegration, RecursiveFibonacciRestoresTheStack) {
+    load_cpu("fibonacci");
     run_until_halt();
-    EXPECT_REG("a0", 20);
+    EXPECT_REG("a0", 55);
     EXPECT_REG("sp", 0x20000);
 }

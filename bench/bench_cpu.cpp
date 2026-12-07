@@ -33,7 +33,6 @@ struct Benchmark {
 };
 
 // _halt is the halt loop appended to every program (verification/runtime/halt.S).
-// Expected checksums for the C programs come from compiling the same source on the host.
 const std::vector<Benchmark> BENCHMARKS = {
     {"f1", "f1", "", "s0", 2, std::nullopt,
      "F1 lights (tb/f1/f1.S): one full light sequence and random hold"},
@@ -43,14 +42,12 @@ const std::vector<Benchmark> BENCHMARKS = {
      "As above on noisy.mem"},
     {"pdf triangle", "pdf", "tb/reference/triangle.mem", "display", 2, std::nullopt,
      "As above on triangle.mem"},
-    {"bubble_sort", "bubble_sort", "", "_halt", 1, 0x272456F8,
-     "Bubble sort of 64 random values: data-dependent branches"},
-    {"matrix_add", "matrix_add", "", "_halt", 1, 0xC2B8C53E,
-     "16x16 matrix addition: nested loops"},
-    {"list_walk", "list_walk", "", "_halt", 1, 3968,
-     "Linked-list walk, every load used straight away: load-use stalls"},
-    {"list_walk_scheduled", "list_walk_scheduled", "", "_halt", 1, 3968,
-     "The same walk reordered so no load is used straight away"},
+    {"bubble_sort", "bubble_sort", "", "_halt", 1, 64,
+     "Bubble sort of 64 shuffled values (bench/programs): data-dependent branches"},
+    {"matrix_multiply", "matrix_multiply", "", "_halt", 1, 924,
+     "8x8 matrix multiply (bench/programs): nested loops and calls to __mulsi3"},
+    {"fibonacci", "fibonacci", "", "_halt", 1, 55,
+     "Recursive fib(10) (verification/c): calls, returns and stack loads"},
 };
 
 constexpr std::size_t MAX_CYCLES = 50'000'000;

@@ -46,6 +46,7 @@ function(add_riscv_program source elf hex dis)
         OUTPUT "${elf}"
         COMMAND "${RISCV_GCC}" ${RISCV_ELF_FLAGS}
                 -o "${elf}" ${start} "${source}" "${RISCV_RUNTIME_DIR}/halt.S"
+                -lgcc  # rv32i has no MUL/DIV: C's * and / call libgcc's __mulsi3 / __divsi3
         DEPENDS "${source}" ${start} "${RISCV_RUNTIME_DIR}/halt.S"
         VERBATIM
         COMMENT "Compiling RISC-V program ${name}")

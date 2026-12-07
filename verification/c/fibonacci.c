@@ -1,19 +1,13 @@
-#define N 10
+// Recursive Fibonacci: deep call chains, so lots of JAL/JALR, stack stores and loads
+// straight after calls return. Returns fib(10) = 55.
 
-int main(void) {
-    int dp1 = 1;
-    int dp2 = 0;
+static int fib(int n)
+{
+    if (n < 2) return n;
+    return fib(n - 1) + fib(n - 2);
+}
 
-    if (N <= 1) return N;
-
-    int sum = 1;
-
-    for (int i = 2; i < N; i++) {
-        int tmp = dp1;
-        dp1 += dp2;
-        dp2 = tmp;
-        sum += dp1;
-    }
-    
-    return sum;
+int main(void)
+{
+    return fib(10);
 }

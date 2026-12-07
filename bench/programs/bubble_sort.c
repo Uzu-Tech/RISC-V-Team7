@@ -1,12 +1,10 @@
-// Benchmark: bubble sort of 64 pseudo-random values.
-// Branch heavy (the swap branch depends on the data, so it is hard to predict) with many
-// loads whose results are compared straight away (load-use stalls).
-// Returns a checksum of the sorted array, or -1 if it is not sorted.
-// rv32i has no multiply and the programs are linked without libgcc, so only shifts and xor are used.
+// Benchmark: bubble sort of the numbers 0..63 in a shuffled order.
+// Branch heavy (whether to swap depends on the data) with loads compared straight away
+// (load-use stalls). Returns how many values end up in their sorted place: 64 when correct.
 
 #define N 64
 
-static __attribute__((noinline)) void bubble_sort(int *values, int count)
+static void bubble_sort(int *values, int count)
 {
     for (int end = count - 1; end > 0; --end) {
         for (int i = 0; i < end; ++i) {
@@ -22,20 +20,11 @@ static __attribute__((noinline)) void bubble_sort(int *values, int count)
 int main(void)
 {
     int values[N];
-    unsigned x = 2463534242u;  // xorshift32 seed
-    for (int i = 0; i < N; ++i) {
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        values[i] = (int)(x & 0xFFFF);
-    }
+    for (int i = 0; i < N; ++i) values[i] = (i * 37) % N;  // 37 is odd, so this shuffles 0..63
 
     bubble_sort(values, N);
 
-    unsigned checksum = 0;
-    for (int i = 0; i < N; ++i) {
-        if (i > 0 && values[i - 1] > values[i]) return -1;
-        checksum = ((checksum << 5) | (checksum >> 27)) ^ (unsigned)values[i];
-    }
-    return (int)checksum;
+    int in_place = 0;
+    for (int i = 0; i < N; ++i) in_place += values[i] == i;
+    return in_place;
 }
