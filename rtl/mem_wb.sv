@@ -12,7 +12,7 @@ module mem_wb
 );
 
     always_ff @(posedge clk) begin
-        if (rst) begin
+        if (rst || !valid_M) begin
             result_W <= '0;
             valid_W  <= 1'b0;
             pc_W     <= '0;

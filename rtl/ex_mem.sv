@@ -3,6 +3,7 @@ module ex_mem
 (
     input  logic          clk,
     input  logic          rst,
+    input  logic          memory_wait,
     input  execute_data_t executed_E,
     output execute_data_t executed_M
 );
@@ -14,7 +15,7 @@ module ex_mem
 
     always_ff @(posedge clk) begin
         if (rst) executed_M <= BUBBLE;
-        else     executed_M <= executed_E;
+        else if (!memory_wait) executed_M <= executed_E;
     end
 
 endmodule

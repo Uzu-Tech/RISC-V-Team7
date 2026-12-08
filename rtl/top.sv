@@ -27,10 +27,13 @@ module top
     logic        retire_valid /* verilator public_flat_rd */;
     logic [31:0] retire_pc    /* verilator public_flat_rd */;
 
-    logic redirect;
+    logic redirect, execute_redirect;
     logic [31:0] redirect_pc;
     logic stall_if, stall_id, flush_id, flush_ex;
-    logic mem_result_ready;
+    logic mem_result_ready, memory_wait;
+
+    // A younger branch can redirect fetch when Execute is allowed to advance.
+    assign redirect = execute_redirect && !memory_wait;
 
     // For perf counter
     logic load_use;
@@ -39,7 +42,7 @@ module top
     fetch u_fetch (
         .clk         (clk),
         .rst         (rst),
-        .stall_if    (stall_if),
+        .stall_if    (stall_if || memory_wait),
         .redirect    (redirect),
         .redirect_pc (redirect_pc),
 
@@ -50,7 +53,7 @@ module top
     if_id u_if_id (
         .clk      (clk),
         .rst      (rst),
-        .stall_id (stall_id),
+        .stall_id (stall_id || memory_wait),
         .flush_id (flush_id),
 
         .instr_F  (instr_F),
@@ -74,6 +77,8 @@ module top
     id_ex u_id_ex (
         .clk       (clk),
         .rst       (rst),
+        .memory_wait (memory_wait),
+        .result_W  (result_W),
         .flush_ex  (flush_ex),
         .decoded_D (decoded_D),
         .decoded_E (decoded_E)
@@ -85,13 +90,14 @@ module top
         .result_W         (result_W),
         .mem_result_ready (mem_result_ready),
         .executed_E       (executed_E),
-        .redirect         (redirect),
+        .redirect         (execute_redirect),
         .redirect_pc      (redirect_pc)
     );
 
     ex_mem u_ex_mem (
         .clk        (clk),
         .rst        (rst),
+        .memory_wait (memory_wait),
         .executed_E (executed_E),
         .executed_M (executed_M)
     );
@@ -101,14 +107,15 @@ module top
         .rst              (rst),
         .executed_M       (executed_M),
         .result_M         (result_M),
-        .mem_result_ready (mem_result_ready)
+        .mem_result_ready (mem_result_ready),
+        .memory_wait      (memory_wait)
     );
 
     mem_wb u_mem_wb (
         .clk      (clk),
         .rst      (rst),
         .result_M (result_M),
-        .valid_M  (executed_M.valid),
+        .valid_M  (executed_M.valid && !memory_wait),
         .pc_M     (executed_M.pc),
         .result_W (result_W),
         .valid_W  (retire_valid),
@@ -142,13 +149,13 @@ module top
 
     // Every branch and jump, counted once as it resolves in Execute (where `redirect` comes from).
     // Bubbles, including flushed wrong-path instructions, have valid = 0.
-    assign branch_instr = decoded_E.valid && decoded_E.pc_src != PC_PLUS4;
+    assign branch_instr = !memory_wait && decoded_E.valid && decoded_E.pc_src != PC_PLUS4;
 
     perf_counter u_perf_counter (
         .clk            (clk),
         .rst            (rst),
         .retired_instr  (retire_valid),
-        .load_use_stall (load_use),
+        .load_use_stall (load_use && !memory_wait),
         .branch_instr   (branch_instr),
         .mispredict     (redirect)
     );

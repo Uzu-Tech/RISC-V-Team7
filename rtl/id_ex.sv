@@ -3,6 +3,8 @@ module id_ex
 (
     input  logic         clk,
     input  logic         rst,
+    input  logic         memory_wait,
+    input  writeback_data_t result_W,
     input  logic         flush_ex, // Insert a bubble instead of the decoded instruction.
     input  decode_data_t decoded_D,
     output decode_data_t decoded_E
@@ -14,8 +16,19 @@ module id_ex
     };
 
     always_ff @(posedge clk) begin
-        if (rst || flush_ex) decoded_E <= BUBBLE;
-        else                decoded_E <= decoded_D;
+        if (rst) begin
+            decoded_E <= BUBBLE;
+        end else if (memory_wait) begin
+            // Write Back drains during a miss. Keep its value if Execute needs it on resume.
+            if (result_W.reg_write && result_W.rd != 0) begin
+                if (result_W.rd == decoded_E.rs1) decoded_E.rs1_value <= result_W.value;
+                if (result_W.rd == decoded_E.rs2) decoded_E.rs2_value <= result_W.value;
+            end
+        end else if (flush_ex) begin
+            decoded_E <= BUBBLE;
+        end else begin
+            decoded_E <= decoded_D;
+        end
     end
 
 endmodule
