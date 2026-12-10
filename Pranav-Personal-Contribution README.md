@@ -549,7 +549,11 @@ endmodule
 
 The decoder and ALU share named operation values in `types.sv`, rather than relying on unrelated hard-coded numbers. These names cover ALU functions, opcodes, instruction functions, immediate formats, PC selection and writeback sources. One subtle integration risk was updating one enum without updating the corresponding module.
 
-ADD MORE HERE
+As I extended the reduced processor, I worked on consolidating instruction and control definitions into the shared types.sv package. I introduced enumerated types for ALU operations, opcodes, immediate formats, branch conditions, PC selection and writeback sources. This replaced scattered binary selectors with named constants such as ALU_SLTU, IMM_B and RESULT_PC4, making the interfaces between modules more consistent and easier to debug.
+
+One important detail was preserving the actual RISC-V encodings. Unlike arithmetic funct3 values, branch encodings are not consecutive, so I explicitly assigned the values for BLT, BGE, BLTU and BGEU rather than relying on automatic enum numbering. Separating pc_src, imm_src and result_src also became particularly useful when implementing jumps, where the next PC and register writeback value are calculated differently.
+
+This gave the team a shared set of control definitions as the processor grew, while allowing me to test decoding decisions independently of the final datapath output.
 
 <details>
 <summary><strong>Complete types.sv from my saved <code>test-single-cycle</code> branch snapshot (expand)</strong></summary>
