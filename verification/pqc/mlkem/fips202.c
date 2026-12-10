@@ -50,6 +50,34 @@ static void store64(uint8_t *x, uint64_t u) {
     }
 }
 
+#ifdef PQC_KECCAK_ROUNDS
+// Match the original benchmark interface. The C code still handles input and output,
+// and the CPU sends the entire state to the hardware for each permutation.
+static void KeccakF1600_StatePermute(uint64_t *state) {
+    for (unsigned int i = 0; i < 25; ++i) {
+        const uint64_t lane = state[i];
+        const unsigned int word = 2 * i;
+        __asm__ volatile(".insn r 0x2b, 0, 0, zero, %0, %1\n\t"
+                         ".insn r 0x2b, 0, 0, zero, %2, %3"
+                         : : "r"(word), "r"((uint32_t)lane),
+                             "r"(word + 1), "r"((uint32_t)(lane >> 32))
+                         : "memory");
+    }
+    for (unsigned int round = 0; round < NROUNDS; ++round) {
+        __asm__ volatile(".insn r 0x2b, 2, 0, zero, %0, zero"
+                         : : "r"(round) : "memory");
+    }
+    for (unsigned int i = 0; i < 25; ++i) {
+        uint32_t low, high;
+        const unsigned int word = 2 * i;
+        __asm__ volatile(".insn r 0x2b, 1, 0, %0, %2, zero\n\t"
+                         ".insn r 0x2b, 1, 0, %1, %3, zero"
+                         : "=&r"(low), "=&r"(high) : "r"(word), "r"(word + 1)
+                         : "memory");
+        state[i] = (uint64_t)high << 32 | low;
+    }
+}
+#else
 /* Keccak round constants */
 static const uint64_t KeccakF_RoundConstants[NROUNDS] = {
     0x0000000000000001ULL, 0x0000000000008082ULL,
@@ -335,6 +363,7 @@ static void KeccakF1600_StatePermute(uint64_t *state) {
     state[23] = Aso;
     state[24] = Asu;
 }
+#endif
 #endif
 
 /*************************************************

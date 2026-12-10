@@ -21,7 +21,10 @@ find_program(RISCV_OBJDUMP "${RISCV_PREFIX}objdump" REQUIRED)
 set(RISCV_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/verification/runtime")
 
 set(RISCV_TEXT_BASE 0xBFC00000)
-set(RISCV_BENCH_ARCH rv32im)
+set(RISCV_BENCH_ARCH rv32im CACHE STRING "RISC-V instruction set for the benchmarks")
+if(NOT RISCV_BENCH_ARCH MATCHES "^(rv32i|rv32im)$")
+    message(FATAL_ERROR "RISCV_BENCH_ARCH must be rv32i or rv32im")
+endif()
 set(RISCV_ELF_COMMON_FLAGS
     -mabi=ilp32 -O0 -g -fno-builtin
     -nostdlib -static -Wl,-Ttext=${RISCV_TEXT_BASE} -Wl,-e,${RISCV_TEXT_BASE})
@@ -109,8 +112,9 @@ set(PQC_ELF_FLAGS
 set(PQC_RUNTIME "${RISCV_RUNTIME_DIR}/start_pqc.S" "${RISCV_RUNTIME_DIR}/halt.S")
 
 function(add_pqc_program dir name arch)
-    cmake_parse_arguments(PQC "" "" "DEFINES" ${ARGN})
+    cmake_parse_arguments(PQC "" "" "DEFINES;EXTRA_SOURCES" ${ARGN})
     file(GLOB sources CONFIGURE_DEPENDS "${dir}/*.c" "${dir}/*.S")
+    list(PREPEND sources ${PQC_EXTRA_SOURCES})
     file(GLOB headers CONFIGURE_DEPENDS "${dir}/*.h")
     set(out "${PROGRAM_DIR}/${name}/${name}")
     file(MAKE_DIRECTORY "${PROGRAM_DIR}/${name}")
@@ -148,6 +152,15 @@ foreach(dir IN LISTS PQC_PROGRAM_DIRS)
             add_pqc_program("${dir}" "mlkem_keccak" "${RISCV_BENCH_ARCH}"
                 DEFINES -DPQC_MODQ -DPQC_MODQ_NTT -DPQC_KECCAK)
             list(APPEND ALL_PROGRAM_HEXES "${PQC_HEX}")
+            add_pqc_program("${dir}" "mlkem_keccak_rounds" "${RISCV_BENCH_ARCH}"
+                DEFINES -DPQC_MODQ -DPQC_MODQ_NTT -DPQC_KECCAK_ROUNDS)
+            list(APPEND ALL_PROGRAM_HEXES "${PQC_HEX}")
+            if(RISCV_BENCH_ARCH STREQUAL "rv32i")
+                add_pqc_program("${dir}" "mlkem_mul" rv32i
+                    DEFINES -DPQC_MODQ -DPQC_MODQ_NTT -DPQC_KECCAK_ROUNDS -DPQC_BARRETT_MUL
+                    EXTRA_SOURCES "${RISCV_RUNTIME_DIR}/muldi3.S")
+                list(APPEND ALL_PROGRAM_HEXES "${PQC_HEX}")
+            endif()
         else()
             add_pqc_program("${dir}" "${name}" rv32i)
             list(APPEND ALL_PROGRAM_HEXES "${PQC_HEX}")
@@ -212,7 +225,12 @@ target_link_libraries(vbuddy_cpu PRIVATE top_model)
 # Benchmark runner: performance counters for each program in bench/bench_cpu.cpp (`make bench`).
 add_executable(bench_cpu "${CMAKE_SOURCE_DIR}/bench/bench_cpu.cpp")
 target_link_libraries(bench_cpu PRIVATE top_model)
-target_compile_definitions(bench_cpu PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+target_compile_definitions(bench_cpu PRIVATE
+    SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    RISCV_BENCH_ARCH="${RISCV_BENCH_ARCH}")
+if(RISCV_BENCH_ARCH STREQUAL "rv32i")
+    target_compile_definitions(bench_cpu PRIVATE BENCH_MLKEM_MUL)
+endif()
 
 # GoogleTest testbenches: verification/tests/<module>/*.cpp -> <module>_test, with <module> as the
 # verilated top. Each gtest case is its own ctest entry, e.g. "top.CpuIntegration.F1Lights...".

@@ -37,6 +37,26 @@ Other
 
 `BUILD=path` changes the build directory (default `build/`).
 
+## Reproducing the ML-KEM benchmarks
+
+Run `make bench` for the RV32IM series. The baseline uses the CPU’s standard multiply
+instruction. The next three builds add modular multiplication in polynomial products,
+reuse it in both NTTs, and run the Keccak rounds in hardware. [Saved RV32IM report](bench/mlkem_rv32im_results.md)
+
+Use a separate build directory to run the original RV32I series:
+
+```sh
+cmake -S . -B build/rv32i -DRISCV_BENCH_ARCH=rv32i
+make bench BUILD=build/rv32i BENCH_RESULTS=build/rv32i/results.md
+```
+
+That series starts with software multiplication and adds a fifth build that uses the
+hardware multiplier for compression and Barrett reduction. [Saved RV32I report](bench/mlkem_results.md)
+
+Both saved reports use the original Keccak interface, which transfers the full state
+and issues one hardware instruction per round. The `mlkem_keccak` build uses the newer
+interface that keeps the state in hardware and runs all 24 rounds with `KPERM`.
+
 ## Provided verification tests (`tb/`)
 
 `make verify` runs the lecturers' `tb/doit.sh` script unchanged. It verilates

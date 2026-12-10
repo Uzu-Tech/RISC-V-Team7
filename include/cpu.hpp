@@ -107,10 +107,13 @@ private:
 class CpuRunner {
 public:
     // Runs build/programs/<program>/ unless config.program gives another hex file (e.g. one from
-    // Program::build_program). Starts held in reset for one cycle.
+    // Program::build_program), with its data hex if it has one. Starts held in reset for one cycle.
     explicit CpuRunner(std::string program, TestBench::Config config = {})
         : program_(std::move(program)) {
-        if (config.program.empty()) config.program = Program::program_path(program_);
+        if (config.program.empty()) {
+            config.program = Program::program_path(program_);
+            if (config.data.empty()) config.data = Program::data_path(program_);
+        }
         sim_ = std::make_unique<CpuSim>(config);
         reset();
     }

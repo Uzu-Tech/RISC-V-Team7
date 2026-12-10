@@ -31,6 +31,13 @@ inline std::string program_path(const std::string& name) {
     return hex.string();
 }
 
+// Data-memory image of a program built from verification/pqc/<name>/ (tables and initialised
+// variables, loaded with +DATA=), or "" if it has none, so data_mem falls back to data.hex.
+inline std::string data_path(const std::string& name) {
+    const auto data = program_files(name).dir / (name + "_data.hex");
+    return std::filesystem::exists(data) ? data.string() : "";
+}
+
 // objdump emits named text labels as "bfc00000 <label>:".
 inline std::uint32_t symbol_address(const std::string& name, const std::string& label) {
     const auto path = program_files(name).dis;

@@ -21,6 +21,17 @@ int16_t PQCLEAN_MLKEM512_CLEAN_montgomery_reduce(int32_t a) {
     return t;
 }
 
+static inline int32_t barrett_multiply(int32_t a, int32_t b) {
+#ifdef PQC_BARRETT_MUL
+    int32_t result;
+    __asm__(".insn r 0x33, 0, 1, %0, %1, %2"
+            : "=r"(result) : "r"(a), "r"(b));
+    return result;
+#else
+    return a * b;
+#endif
+}
+
 /*************************************************
 * Name:        PQCLEAN_MLKEM512_CLEAN_barrett_reduce
 *
@@ -35,7 +46,7 @@ int16_t PQCLEAN_MLKEM512_CLEAN_barrett_reduce(int16_t a) {
     int16_t t;
     const int16_t v = ((1 << 26) + KYBER_Q / 2) / KYBER_Q;
 
-    t = (v * a + (1 << 25)) >> 26;
-    t *= KYBER_Q;
+    t = (barrett_multiply(v, a) + (1 << 25)) >> 26;
+    t = barrett_multiply(t, KYBER_Q);
     return a - t;
 }
