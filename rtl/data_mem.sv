@@ -8,7 +8,7 @@ module data_mem
 
     output logic [31:0] read_data
 );
-    logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1];
+    logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1] /* verilator public_flat_rd */;
 
     initial begin
         // Loads "data.hex" from the working directory (tb/doit.sh flow), or +DATA=<file>

@@ -2,6 +2,7 @@ module execute
     import types::*;
 (
     input  decode_data_t    decoded_data,
+    input  logic            stall,          // Held in Execute this cycle: take effect later
     input  writeback_data_t wb_data_M,      // For forwarding
     input  writeback_data_t wb_data_W,
 
@@ -34,7 +35,7 @@ module execute
     );
 
     branch_unit u_branch_unit (
-        .valid       (decoded_data.valid),
+        .valid       (decoded_data.valid && !stall),
         .pc          (decoded_data.pc),
         .pc_plus4    (pc_plus4),
         .rs1         (rs1_value),

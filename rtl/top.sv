@@ -6,13 +6,24 @@ module top
 #(
     // Branch predictor in Fetch, by name (see branch_predictor.sv). The CMake build sets it
     // with `make ... BP=<name>`; the tb/doit.sh flow uses this default.
-    parameter string BP_TYPE = "not_taken"
+    parameter string BP_TYPE = "not_taken",
+
+    // Data cache (see memory.sv). The default is one write-through L1 cache.
+    parameter bit          ENABLE_DATA_CACHE  = 1,
+    parameter int unsigned L1_READ_CYCLES     = 1,
+    parameter int unsigned MEMORY_READ_CYCLES = 1,
+    parameter bit          ENABLE_STORE_QUEUE = 0,
+    parameter bit          STORE_FORWARDING   = 0,
+    parameter bit          WRITE_BACK         = 0,
+    parameter int          CACHE_LEVELS       = 1
 ) (
     input  logic        clk,
     input  logic        rst,
     input  logic        trigger,    // Not used: the F1 program starts its sequence automatically
+    input  logic        flush,      // Write dirty cache lines back to memory (write-back only)
 
-    output logic [31:0] a0
+    output logic [31:0] a0,
+    output logic        flush_done
 );
     // Each pair is one instruction before and after its pipeline register.
     fetch_data_t     fetch_data_F,    fetch_data_D;
@@ -25,7 +36,8 @@ module top
     bp_update_t bp_update;
 
     // Hazard control
-    logic stall_if, stall_id, flush_id, flush_ex, load_use;
+    logic stall_if, stall_id, stall_ex, stall_mem, flush_id, flush_ex, flush_wb, load_use;
+    logic memory_wait;
 
     // Debugging signals, read by the testbenches and Vbuddy runner (include/cpu.hpp).
     logic [31:0] pc           /* verilator public_flat_rd */;  // Fetch PC
@@ -70,12 +82,24 @@ module top
         .a0           (a0)
     );
 
+    // While Execute is held, Write Back keeps draining, so its result would no longer be
+    // forwarded when Execute resumes. Save it into the held instruction instead.
+    decode_data_t id_ex_d;
+    always_comb begin
+        id_ex_d = decoded_data_D;
+        if (stall_ex) begin
+            id_ex_d = decoded_data_E;
+            if (writes_reg(wb_data_W, decoded_data_E.rs1.addr)) id_ex_d.rs1.value = wb_data_W.value;
+            if (writes_reg(wb_data_W, decoded_data_E.rs2.addr)) id_ex_d.rs2.value = wb_data_W.value;
+        end
+    end
+
     pipe_reg #(.T(decode_data_t)) u_id_ex (
         .clk   (clk),
         .rst   (rst),
-        .stall (1'b0),
+        .stall (1'b0),              // Held through id_ex_d, above
         .flush (flush_ex),          // Load-use bubble or wrong path
-        .d     (decoded_data_D),
+        .d     (id_ex_d),
 
         .q     (decoded_data_E)
     );
@@ -84,6 +108,7 @@ module top
 
     execute u_execute (
         .decoded_data  (decoded_data_E),
+        .stall         (stall_ex),
         .wb_data_M     (wb_data_M),
         .wb_data_W     (wb_data_W),
 
@@ -95,7 +120,7 @@ module top
     pipe_reg #(.T(execute_data_t)) u_ex_mem (
         .clk   (clk),
         .rst   (rst),
-        .stall (1'b0),
+        .stall (stall_mem),
         .flush (1'b0),
         .d     (executed_data_E),
 
@@ -104,19 +129,30 @@ module top
 
     // ----- Memory -----
 
-    memory u_memory (
+    memory #(
+        .ENABLE_DATA_CACHE  (ENABLE_DATA_CACHE),
+        .L1_READ_CYCLES     (L1_READ_CYCLES),
+        .MEMORY_READ_CYCLES (MEMORY_READ_CYCLES),
+        .ENABLE_STORE_QUEUE (ENABLE_STORE_QUEUE),
+        .STORE_FORWARDING   (STORE_FORWARDING),
+        .WRITE_BACK         (WRITE_BACK),
+        .CACHE_LEVELS       (CACHE_LEVELS)
+    ) u_memory (
         .clk           (clk),
         .rst           (rst),
         .executed_data (executed_data_M),
+        .flush         (flush),
 
-        .wb_data       (wb_data_M)
+        .wb_data       (wb_data_M),
+        .memory_wait   (memory_wait),
+        .flush_done    (flush_done)
     );
 
     pipe_reg #(.T(writeback_data_t)) u_mem_wb (
         .clk   (clk),
         .rst   (rst),
         .stall (1'b0),
-        .flush (1'b0),
+        .flush (flush_wb),          // Memory has nothing finished to pass on
         .d     (wb_data_M),
 
         .q     (wb_data_W)
@@ -127,19 +163,23 @@ module top
     hazard_unit u_hazard_unit (
         .decoded_D (decoded_data_D),
         .decoded_E (decoded_data_E),
-        .redirect  (redirect),
+        .redirect    (redirect),
+        .memory_wait (memory_wait),
 
-        .stall_if  (stall_if),
-        .stall_id  (stall_id),
-        .flush_id  (flush_id),
-        .flush_ex  (flush_ex),
-        .load_use  (load_use)
+        .stall_if    (stall_if),
+        .stall_id    (stall_id),
+        .stall_ex    (stall_ex),
+        .stall_mem   (stall_mem),
+        .flush_id    (flush_id),
+        .flush_ex    (flush_ex),
+        .flush_wb    (flush_wb),
+        .load_use    (load_use)
     );
 
     // ----- Performance counters -----
 
     logic branch_instr;
-    assign branch_instr = decoded_data_E.valid && decoded_data_E.ex.pc_src != PC_PLUS4;
+    assign branch_instr = decoded_data_E.valid && !stall_ex && decoded_data_E.ex.pc_src != PC_PLUS4;
 
     perf_counter u_perf_counter (
         .clk            (clk),
