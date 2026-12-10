@@ -3,7 +3,7 @@
 | Member | Commits as | Personal statement |
 |---|---|---|
 | Kobi Uzu | `Uzu-Tech`, `Kobi Uzu` | [statements/kobi_uzu.md](statements/kobi_uzu.md) |
-| Ankit Gupta | `Ankit Gupta`, `ankit` | [Personal statement](statements/ankit_gupta.md) |
+| Ankit Gupta | `Ankit Gupta`, `ankit` | [statements/ankit_gupta.md](statements/ankit_gupta.md) |
 | Pranav Sharma | `Pranav-Sharma1`, `Pranav Sharma` | [statements/Pranav-Personal-Contribution README.md](statements/Pranav-Personal-Contribution%20README.md) |
 | Ivan Morago | `1moragoivan1-hue`, `Ivan M`, `IvanionTech` | [TODO] |
 
