@@ -12,7 +12,7 @@
 #
 # Benchmarks (bench/, separate from the tests)
 #   make bench                               run every benchmark, print CPI, stalls, branch accuracy, ...
-#                                            and save them to bench/results.md
+#                                            and save them to $(BUILD)/cache-results.md
 #
 # Programs on the Vbuddy (needs vbuddy.cfg in the repo root, see vbuddy.cfg.example)
 #   make f1                                  F1 starting lights (tb/f1/f1.S)
@@ -31,7 +31,7 @@ TEST    ?=
 VERIFY_TESTS ?=
 
 # Benchmarks
-BENCH_RESULTS ?= bench/results.md
+BENCH_RESULTS ?= $(BUILD)/cache-results.md
 
 # Vbuddy programs
 F1_HZ      ?= 830
