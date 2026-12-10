@@ -64,7 +64,7 @@ endfunction()
 # (and must not clash with inline programs from Program::build_program()).
 #   verification/asm, verification/c   our test programs
 #   tb/f1/f1.S                         F1 program (`make f1`, also tested in verification/tests/top)
-#   tb/reference/pdf.s                 lecturers' reference program (`make pdf`)
+#   tb/reference/pdf.s                 the given reference program (`make pdf`)
 #   bench/programs                     benchmark programs (`make bench`)
 set(PROGRAM_DIR "${CMAKE_BINARY_DIR}/programs")
 file(GLOB ALL_PROGRAM_SOURCES CONFIGURE_DEPENDS
@@ -152,9 +152,14 @@ function(add_rtl_model module)
     target_link_libraries("${module}_model" PUBLIC sim_support Threads::Threads)
 endfunction()
 
+# Other top.sv parameters for the CPU, e.g. the cache's memory latency:
+# -DCPU_PARAMS="-GL1_READ_CYCLES=4 -GMEMORY_READ_CYCLES=200" (`make ... CPU_PARAMS="..."`).
+set(CPU_PARAMS "" CACHE STRING "Extra -G<param>=<value> arguments for the CPU (top.sv)")
+separate_arguments(cpu_params UNIX_COMMAND "${CPU_PARAMS}")
+
 # The CPU with predictor BP, shared by the top testbench, the Vbuddy runner and bench_cpu so it
 # is only verilated once.
-add_rtl_model(top "-GBP_TYPE=\"${BP}\"")
+add_rtl_model(top "-GBP_TYPE=\"${BP}\"" ${cpu_params})
 
 # Vbuddy runner for the F1 and PDF programs on the real board (`make f1` / `make pdf`).
 add_executable(vbuddy_cpu
@@ -185,7 +190,7 @@ target_link_libraries(bp_models PUBLIC sim_support Threads::Threads)
 set(bp_includes "")
 set(bp_entries "")
 foreach(bp IN LISTS BP_COMPARE_LIST)
-    verilate_rtl(bp_models top "Vtop_${bp}" "-GBP_TYPE=\"${bp}\"")
+    verilate_rtl(bp_models top "Vtop_${bp}" "-GBP_TYPE=\"${bp}\"" ${cpu_params})
     string(APPEND bp_includes "#include \"Vtop_${bp}.h\"\n#include \"Vtop_${bp}___024root.h\"\n")
     string(APPEND bp_entries " X(Vtop_${bp}, \"${bp}\")")
 endforeach()

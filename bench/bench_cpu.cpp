@@ -36,7 +36,7 @@ struct Benchmark {
     unsigned stop_count;                       // to retire for the stop_count-th time
     std::optional<std::uint32_t> expected_a0;  // checked at the stop point, if given
     std::string description;
-    bool check_only = false;                   // a lecturers' program (f1, pdf): `make bench-bp` reports
+    bool check_only = false;                   // a given program (f1, pdf): `make bench-bp` reports
                                                // it on its own, outside the comparison and its average
 };
 
@@ -141,7 +141,7 @@ std::string report(const PredictorRun& run) {
 
 // Predictor comparison: only the branch prediction metrics, one table per metric with a
 // column per predictor. The Average row weights every benchmark equally, so a long run does
-// not outweigh a short one. The lecturers' programs (check_only) are reported separately at
+// not outweigh a short one. The given programs (check_only) are reported separately at
 // the end, as a check, and left out of the tables and averages. A run that did not reach its
 // stop point or got the wrong a0 is marked, so its numbers are not taken as real.
 std::string comparison(const std::vector<PredictorRun>& runs) {
@@ -203,7 +203,7 @@ std::string comparison(const std::vector<PredictorRun>& runs) {
         out << '\n';
     }
 
-    out << "\n## Check: lecturers' programs\n\n"
+    out << "\n## Check: given programs\n\n"
         << "Branch accuracy on the F1 lights (tb/f1/f1.S) and the reference pdf program\n"
         << "(tb/reference/pdf.s), to make sure a predictor also does well on them. Not part of the\n"
         << "comparison above.\n\n";
