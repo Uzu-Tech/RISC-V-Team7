@@ -14,7 +14,7 @@ module execute
     output logic            busy            // A multi-cycle operation needs more cycles
 );
     logic [31:0] pc_plus4, rs1_value, rs2_value, alu_b, alu_out, result;
-    logic [31:0] multiply_out, keccak_out, ex_out;
+    logic [31:0] multiply_out, keccak_out, gprod2_out, matvec2_out, ex_out;
     logic [15:0] modq_out;
     logic        overflow, fault;
     logic [31:0] mcause;
@@ -71,8 +71,26 @@ module execute
         .stall      (busy)
     );
 
+    // ----- Geometric algebra / matrix extension (Pranav, Ivan) -----
+
+    gprod2 u_gprod2 (
+        .rs1    (rs1_value[15:0]),
+        .rs2    (rs2_value[15:0]),
+
+        .result (gprod2_out)
+    );
+
+    matvec2 u_matvec2 (
+        .rs1    (rs1_value),
+        .rs2    (rs2_value),
+
+        .result (matvec2_out)
+    );
+
     always_comb begin
         if (decoded_data.ex.muldiv)                        ex_out = multiply_out;
+        else if (decoded_data.ex.ga_op == GA_GPROD2)       ex_out = gprod2_out;
+        else if (decoded_data.ex.ga_op == GA_MATVEC2)      ex_out = matvec2_out;
         else if (decoded_data.ex.modmulq)                  ex_out = {{16{modq_out[15]}}, modq_out};
         else if (decoded_data.ex.keccak_op == KECCAK_READ) ex_out = keccak_out;
         else if (decoded_data.ex.read_mcause)              ex_out = mcause;

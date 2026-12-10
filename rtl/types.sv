@@ -54,6 +54,7 @@ package types;
         OPCODE_OP     = 7'b0110011,
         OPCODE_CUSTOM0 = 7'b0001011, // MODMULQ
         OPCODE_CUSTOM1 = 7'b0101011, // Keccak state operations
+        OPCODE_CUSTOM2 = 7'b1011011, // GPROD2, MATVEC2
         OPCODE_BRANCH = 7'b1100011,
         OPCODE_LUI    = 7'b0110111,
         OPCODE_AUIPC  = 7'b0010111,
@@ -98,6 +99,14 @@ package types;
         KECCAK_IDLE, KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND,
         KECCAK_XOR, KECCAK_CLEAR, KECCAK_PERMUTE
     } keccak_op_t;
+
+    // Geometric algebra / matrix extension: R-type in custom-2 with funct7 = 0.
+    localparam logic [2:0] FUNCT3_GPROD2  = 3'b000;
+    localparam logic [2:0] FUNCT3_MATVEC2 = 3'b001;
+
+    typedef enum logic [1:0] {
+        GA_NONE, GA_GPROD2, GA_MATVEC2
+    } ga_op_t;
 
     // funct3 for BRANCH
     typedef enum logic [2:0] {
@@ -181,6 +190,8 @@ package types;
         funct3_muldiv_t muldiv_op;
         logic           modmulq;    // The result comes from the modular multiplier.
         keccak_op_t     keccak_op;  // Keccak state operation (KECCAK_IDLE for none).
+        // Geometric algebra / matrix extension
+        ga_op_t         ga_op;      // The result comes from gprod2 or matvec2.
         // Exception handling
         logic           illegal;        // Not a supported encoding: skipped, mcause = 2.
         logic           check_overflow; // ADD, ADDI or SUB: skipped on signed overflow, mcause = 24.

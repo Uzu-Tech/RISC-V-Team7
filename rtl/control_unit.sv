@@ -19,6 +19,7 @@ module control_unit
                 muldiv_op:   funct3_muldiv_t'(instr.funct3),
                 modmulq:     1'b0,
                 keccak_op:   KECCAK_IDLE,
+                ga_op:       GA_NONE,
                 illegal:     1'b0,
                 check_overflow: 1'b0,
                 read_mcause: 1'b0};
@@ -93,6 +94,18 @@ module control_unit
                         FUNCT3_KPERM:  ex.keccak_op = KECCAK_PERMUTE;
                         default:       ex.illegal   = 1'b1;
                     endcase
+                end else begin
+                    ex.illegal = 1'b1;
+                end
+            end
+
+            OPCODE_CUSTOM2: begin // GPROD2, MATVEC2
+                if (instr.funct7 == 7'b0 && instr.funct3 == FUNCT3_GPROD2) begin
+                    ex.ga_op     = GA_GPROD2;
+                    wb.reg_write = 1'b1;
+                end else if (instr.funct7 == 7'b0 && instr.funct3 == FUNCT3_MATVEC2) begin
+                    ex.ga_op     = GA_MATVEC2;
+                    wb.reg_write = 1'b1;
                 end else begin
                     ex.illegal = 1'b1;
                 end

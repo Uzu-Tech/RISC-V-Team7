@@ -60,7 +60,7 @@ module decode
         value: read_reg(instr.rs1, rs1_value),
         used:  !ex.illegal && (instr.opcode inside {OPCODE_OP, OPCODE_OP_IMM, OPCODE_LOAD,
                                                     OPCODE_STORE, OPCODE_BRANCH, OPCODE_JALR}
-            || ex.modmulq
+            || ex.modmulq || ex.ga_op != GA_NONE
             || ex.keccak_op inside {KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND, KECCAK_XOR})
     };
 
@@ -68,7 +68,7 @@ module decode
         addr:  instr.rs2,
         value: read_reg(instr.rs2, rs2_value),
         used:  !ex.illegal && (instr.opcode inside {OPCODE_OP, OPCODE_STORE, OPCODE_BRANCH}
-            || ex.modmulq
+            || ex.modmulq || ex.ga_op != GA_NONE
             || ex.keccak_op inside {KECCAK_WRITE, KECCAK_XOR})
     };
 
