@@ -1,149 +1,153 @@
+/* verilator lint_off UNUSEDSIGNAL */  // trigger: the F1 program starts its sequence automatically
+`include "types.sv"
+
 module top
     import types::*;
-(
-    input   logic clk,
-    input   logic rst,
+#(
+    // Branch predictor in Fetch, by name (see branch_predictor.sv). The CMake build sets it
+    // with `make ... BP=<name>`; the tb/doit.sh flow uses this default.
+    parameter string BP_TYPE = "not_taken"
+) (
+    input  logic        clk,
+    input  logic        rst,
+    input  logic        trigger,    // Not used: the F1 program starts its sequence automatically
+
+    output logic [31:0] a0
 );
+    // Each pair is one instruction before and after its pipeline register.
+    fetch_data_t     fetch_data_F,    fetch_data_D;
+    decode_data_t    decoded_data_D,  decoded_data_E;
+    execute_data_t   executed_data_E, executed_data_M;
+    writeback_data_t wb_data_M,       wb_data_W;
 
-    typedef struct packed {
-        logic [6:0]  funct7;
-        logic [4:0]  rs2;
-        logic [4:0]  rs1;
-        logic [2:0]  funct3;
-        logic [4:0]  rd;
-        logic [6:0]  opcode;
-    } instruction_t;
+    // Execute -> Fetch
+    redirect_t  redirect;
+    bp_update_t bp_update;
 
-    logic [31:0] PC /*verilator public_flat_rd*/;
-    logic [31:0] PCPlus4;
-    logic [31:0] PCPlusImm;
-    logic [31:0] nextPC;
-    pc_src_t PCsrc;
-    pc_src_t decodedPCsrc;
+    // Hazard control
+    logic stall_if, stall_id, flush_id, flush_ex, load_use;
 
-    instruction_t instr;
-    logic [31:0] ImmOp;
-    logic [31:0] ALUout;
+    // Debugging signals, read by the testbenches and Vbuddy runner (include/cpu.hpp).
+    logic [31:0] pc           /* verilator public_flat_rd */;  // Fetch PC
+    logic        retire_valid /* verilator public_flat_rd */;  // Instruction in Write Back retires
+    logic [31:0] retire_pc    /* verilator public_flat_rd */;  // on the next clock edge.
 
-    logic [31:0]   ALUop1;
-    logic [31:0]   regOp2;
-    logic [31:0]   ALUop2;
-    
-    logic             RegWrite;
-    logic [3:0]       ALUctrl;
-    logic             ALUsrc;
-    imm_type_t        ImmSrc;
-    result_src_t      ResultSrc;
-    logic             MemWrite;
-    mem_size_t        MemSize;
-    logic             MemSigned;
+    assign pc           = fetch_data_F.pc;
+    assign retire_valid = wb_data_W.valid;
+    assign retire_pc    = wb_data_W.pc;
 
-    logic [31:0] memReadData;
-    logic [31:0] memWriteData;
-    logic [3:0]  memByteEnable;
-    logic [31:0] loadData;
-    logic [31:0] writebackData;
+    // ----- Fetch -----
 
-    assign PCPlus4 = PC + 32'd4;
-    assign PCPlusImm = PC + ImmOp;
+    fetch #(.BP_TYPE(BP_TYPE)) u_fetch (
+        .clk        (clk),
+        .rst        (rst),
+        .stall_if   (stall_if),
+        .redirect   (redirect),
+        .bp_update  (bp_update),
 
-    always_comb begin
-        case (PCsrc)
-            PC_OFFSET: nextPC = PCPlusImm;
-            PC_REG:    nextPC = {ALUout[31:1], 1'b0};
-            default:   nextPC = PCPlus4;
-        endcase
-    end
-
-    pcreg u_pcreg (
-        .clk      (clk),
-        .rst      (rst),
-        .next_pc  (nextPC),
-        .pc       (PC)
+        .fetch_data (fetch_data_F)
     );
 
-    instr_mem u_instr_mem(
-        .addr (PC),
-        .instr (instr)
+    pipe_reg #(.T(fetch_data_t)) u_if_id (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (stall_id),
+        .flush (flush_id),          // Wrong path
+        .d     (fetch_data_F),
+
+        .q     (fetch_data_D)
     );
 
-    control_unit u_control_unit(
-        .opcode (instr.opcode),
-        .funct3 (instr.funct3),
-        .funct7b5(instr.funct7[5]),
-        .reg_write(RegWrite),
-        .alu_src(ALUsrc),
-        .alu_ctrl(ALUctrl),
-        .imm_src(ImmSrc),
-        .pc_src(decodedPCsrc),
-        .result_src(ResultSrc),
-        .mem_write(MemWrite),
-        .mem_size(MemSize),
-        .mem_signed(MemSigned)
+    // ----- Decode (also holds the register file, written by Write Back) -----
+
+    decode u_decode (
+        .clk          (clk),
+        .rst          (rst),
+        .fetched_data (fetch_data_D),
+        .wb_data      (wb_data_W),
+
+        .decoded_data (decoded_data_D),
+        .a0           (a0)
     );
 
-    branch_unit u_branch_unit (
-        .rs1         (ALUop1),
-        .rs2         (regOp2),
-        .branch_type (branch_t'(instr.funct3)),
-        .pc_src_in   (decodedPCsrc),
-        .pc_src_out  (PCsrc)
+    pipe_reg #(.T(decode_data_t)) u_id_ex (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (flush_ex),          // Load-use bubble or wrong path
+        .d     (decoded_data_D),
+
+        .q     (decoded_data_E)
     );
 
-    sign_extend u_sign_ext (
-        .curr_instr(instr),
-        .imm_src(ImmSrc),
-        .sign_extended_imm(ImmOp)
+    // ----- Execute -----
+
+    execute u_execute (
+        .decoded_data  (decoded_data_E),
+        .wb_data_M     (wb_data_M),
+        .wb_data_W     (wb_data_W),
+
+        .executed_data (executed_data_E),
+        .redirect      (redirect),
+        .bp_update     (bp_update)
     );
 
-    regfile u_regfile (
-        .clk(clk),
-        .read_addr1(instr.rs1),
-        .read_addr2(instr.rs2),
-        .write_addr(instr.rd),
-        .write_en(RegWrite),
-        .write_data(writebackData),
-        .read_data1(ALUop1),
-        .read_data2(regOp2)
+    pipe_reg #(.T(execute_data_t)) u_ex_mem (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (1'b0),
+        .d     (executed_data_E),
+
+        .q     (executed_data_M)
     );
 
-    assign ALUop2 = ALUsrc ? ImmOp : regOp2;
+    // ----- Memory -----
 
-    alu u_alu(
-        .ALU_Ctrl (ALUctrl),
-        .ALU_op1 (ALUop1),
-        .ALU_op2(ALUop2),
-        .ALU_out (ALUout)
+    memory u_memory (
+        .clk           (clk),
+        .rst           (rst),
+        .executed_data (executed_data_M),
+
+        .wb_data       (wb_data_M)
     );
 
-    data_mem u_data_mem (
-        .clk         (clk),
-        .byte_enable (memByteEnable),
-        .addr        (ALUout),
-        .write_data  (memWriteData),
-        .read_data   (memReadData)
+    pipe_reg #(.T(writeback_data_t)) u_mem_wb (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (1'b0),
+        .d     (wb_data_M),
+
+        .q     (wb_data_W)
     );
 
-    load_store u_load_store (
-        .mem_size    (MemSize),
-        .mem_signed  (MemSigned),
-        .read_data   (memReadData),
-        .store_data  (regOp2),
-        .mem_write   (MemWrite),
-        .load_data   (loadData),
-        .write_data  (memWriteData),
-        .byte_enable (memByteEnable)
+    // ----- Hazards -----
+
+    hazard_unit u_hazard_unit (
+        .decoded_D (decoded_data_D),
+        .decoded_E (decoded_data_E),
+        .redirect  (redirect),
+
+        .stall_if  (stall_if),
+        .stall_id  (stall_id),
+        .flush_id  (flush_id),
+        .flush_ex  (flush_ex),
+        .load_use  (load_use)
     );
 
-    always_comb begin
-        case (ResultSrc)
-            RESULT_MEM:    writebackData = loadData;
-            RESULT_PC4:    writebackData = PCPlus4;
-            RESULT_IMM:    writebackData = ImmOp;
-            RESULT_PC_IMM: writebackData = PCPlusImm;
-            default:       writebackData = ALUout;
-        endcase
-    end
+    // ----- Performance counters -----
+
+    logic branch_instr;
+    assign branch_instr = decoded_data_E.valid && decoded_data_E.ex.pc_src != PC_PLUS4;
+
+    perf_counter u_perf_counter (
+        .clk            (clk),
+        .rst            (rst),
+        .retired_instr  (retire_valid),
+        .branch_instr   (branch_instr),
+        .mispredict     (redirect.valid),
+        .load_use_stall (load_use)
+    );
 
 endmodule
-

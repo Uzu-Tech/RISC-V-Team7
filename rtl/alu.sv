@@ -4,6 +4,7 @@ module alu
     input  logic [3:0]  ALU_Ctrl, // {alt, funct3}, see types.sv
     input  logic [31:0] ALU_op1,
     input  logic [31:0] ALU_op2,
+
     output logic [31:0] ALU_out
 );
 

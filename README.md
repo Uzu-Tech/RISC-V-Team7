@@ -1,75 +1,57 @@
-# RISC-V-Team7
+# Branch prediction
 
-## Build
+This branch adds branch prediction to the 5-stage pipelined CPU. The predictor is chosen when the
+CPU is built, and the default is `not_taken`. Fetch predicts the next PC every cycle, so a
+correctly predicted branch costs no cycles. A wrong prediction is caught in Execute, which flushes
+the two wrong-path instructions and redirects Fetch.
 
-Everything runs through `make`, which drives CMake. It works on Linux, macOS
-and Windows WSL.
-
-```sh
-make deps      # one-off: install dependencies with apt-get or Homebrew
-make           # compile the program, build and run every testbench
-```
-
-Other commands:
-
-```text
-make test                                   build and run every testbench
-make test TEST=top                          build and run one module's testbench
-make compile                                compile the program only
-make compile PROGRAM=testbench/c/return_5.c compile a different .c or .S program
-make clean                                  delete the build directory
-```
-
-`PROGRAM` defaults to `testbench/asm/program.S` and is remembered until you
-pass a different one. `BUILD=path` changes the build directory (default
-`build/`).
-
-Dependencies: CMake ≥ 3.20, Verilator 5, GoogleTest, and a RISC-V GCC
-toolchain (`riscv64-unknown-elf-*` on Debian/Ubuntu, `riscv64-elf-*` on
-Homebrew — either is detected).
-
-Build the testbenches with a native C++ compiler. CMake finds the RISC-V
-cross-compiler separately for the firmware. If the build cache points at the
-cross-compiler, configure a fresh build directory:
+## Running it
 
 ```sh
-CXX=g++ make BUILD=build/native-tests
+make test BP=gshare                  # build and test the CPU with a chosen predictor
+make f1 BP=gshare                    # BP= works with any make command
+make bench-bp                        # compare every predictor, writes bench/bp_results.md
+make bench-bp BPS="bimodal gshare"   # ... only these predictors
 ```
 
-If your package manager supplies Verilator 4, install Verilator 5 and set
-`VERILATOR_ROOT` to the directory containing its `verilator-config.cmake`
-before running CMake. For an extracted package, pass
-`-DVERILATOR_BIN=/path/to/verilator_bin` on the initial CMake configure if
-the binary is outside the default search paths.
+`BP` is one of `not_taken`, `btfn`, `bimodal` or `gshare`. `make verify` runs the given
+`tb/doit.sh`, which always builds the default, `not_taken`.
 
-### Outputs
+## Predictors
 
-- `rtl/program.hex` — instruction memory image loaded by `instr_mem` with `$readmemh`
-- `testbench/<program>.dis` — disassembly of the compiled program
-- `build/compile_commands.json` — compile database for clangd
+| Predictor | How it predicts a branch |
+|---|---|
+| `not_taken` | Never taken. The baseline. |
+| `btfn` | Taken if it jumps backwards (a loop), not taken if forwards. |
+| `bimodal` | A 2-bit counter per branch, in a 256-entry table indexed by PC. |
+| `gshare` | 256 2-bit counters indexed by PC XOR the last 8 branch outcomes. |
 
-### Tests
+With every predictor:
+- **JAL** always jumps: its target is known from the instruction.
+- **Calls and returns** use a 16-entry return address stack. A call pushes its return address, and
+  a return predicts the address on top.
 
-Each `testbench/tests/<module>_tb.cpp` is verilated with `<module>` as the top
-module and built as the target `<module>_test`. Every GoogleTest case is
-registered with CTest as `<module>.<Suite>.<Test>`, so you can also filter
-directly, e.g. `ctest --test-dir build -R top.`.
+## Results
 
-### Testing a program on the CPU
+Averages over the `bubble_sort`, `box_blur`, `branch_patterns` and `fibonacci` benchmarks. The
+full tables are in [`bench/bp_results.md`](bench/bp_results.md).
 
-Every `testbench/asm/*.S` and `testbench/c/*.c` file is compiled to
-`build/programs/<name>.hex`. `instr_mem` loads the file named by the
-`+PROGRAM=<file>` plusarg (falling back to `rtl/program.hex`), so one test
-binary can run any program:
+| Metric | `not_taken` | `btfn` | `bimodal` | `gshare` |
+|---|--:|--:|--:|--:|
+| Branch accuracy (higher is better) | 51.3% | 73.0% | 81.1% | **90.5%** |
+| Mispredicts per 1000 instructions | 76.51 | 49.41 | 33.64 | **13.25** |
+| CPI lost to mispredicts | 0.153 | 0.099 | 0.067 | **0.027** |
 
-```cpp
-TEST_F(CpuTestbench, AddiNegativeImmediate) {
-    auto& sim = load("addi_basic");   // testbench/asm/addi_basic.S
-    sim.run(10, [](std::size_t) {});
-    EXPECT_EQ(sim->a0, 3u);
-}
-```
+The F1 and pdf programs are also run with each predictor, but only to check that they still give
+the right result.
 
-To add one: drop a new `.S`/`.c` file in `testbench/asm` or `testbench/c`
-(names must be unique across both), add a `TEST_F` in
-`testbench/tests/top_tb.cpp`, and run `make test TEST=top`.
+## Files
+
+| File | Purpose |
+|---|---|
+| [`rtl/branch_predictor.sv`](rtl/branch_predictor.sv) | Chooses the predictor by name (`BP_TYPE`) and picks the predicted PC. |
+| [`rtl/branch_decoder.sv`](rtl/branch_decoder.sv) | Finds branches, JALs, calls and returns in Fetch, and their targets. |
+| [`rtl/bp_*.sv`](rtl/) | One file per predictor, all with the same ports. |
+| [`rtl/stack.sv`](rtl/stack.sv) | The return address stack. |
+| [`rtl/branch_unit.sv`](rtl/branch_unit.sv) | Checks the prediction in Execute and sends the outcome back to train the predictor. |
+| [`bench/`](bench/) | The benchmark runner, its programs and results. |

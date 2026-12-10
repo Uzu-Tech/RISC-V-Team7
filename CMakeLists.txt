@@ -18,7 +18,7 @@ string(REGEX REPLACE "gcc$" "" RISCV_PREFIX "${riscv_gcc_name}")
 find_program(RISCV_OBJCOPY "${RISCV_PREFIX}objcopy" REQUIRED)
 find_program(RISCV_OBJDUMP "${RISCV_PREFIX}objdump" REQUIRED)
 
-set(RISCV_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/testbench/runtime")
+set(RISCV_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/verification/runtime")
 
 set(RISCV_TEXT_BASE 0xBFC00000)
 set(RISCV_ELF_FLAGS
@@ -46,6 +46,7 @@ function(add_riscv_program source elf hex dis)
         OUTPUT "${elf}"
         COMMAND "${RISCV_GCC}" ${RISCV_ELF_FLAGS}
                 -o "${elf}" ${start} "${source}" "${RISCV_RUNTIME_DIR}/halt.S"
+                -lgcc  # rv32i has no MUL/DIV: C's * and / call libgcc's __mulsi3 / __divsi3
         DEPENDS "${source}" ${start} "${RISCV_RUNTIME_DIR}/halt.S"
         VERBATIM
         COMMENT "Compiling RISC-V program ${name}")
@@ -58,14 +59,23 @@ function(add_riscv_program source elf hex dis)
         COMMENT "Writing hex and disassembly for ${name}")
 endfunction()
 
-# Every program in testbench/asm and testbench/c -> build/programs/<name>/<name>.{elf,hex,dis},
-# so tests can load any of them with +PROGRAM=. Names must be unique across both folders
-# (and must not clash with inline programs from TestBench::build_program()).
+# Every program -> build/programs/<name>/<name>.{elf,hex,dis}, loaded by name with
+# Program::program_path() / +PROGRAM=. Names must be unique across all these folders
+# (and must not clash with inline programs from Program::build_program()).
+#   verification/asm, verification/c   our test programs
+#   tb/f1/f1.S                         F1 program (`make f1`, also tested in verification/tests/top)
+#   tb/reference/pdf.s                 lecturers' reference program (`make pdf`)
+#   bench/programs                     benchmark programs (`make bench`)
 set(PROGRAM_DIR "${CMAKE_BINARY_DIR}/programs")
 file(GLOB ALL_PROGRAM_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_SOURCE_DIR}/testbench/asm/*.S"
-    "${CMAKE_SOURCE_DIR}/testbench/asm/*.s"
-    "${CMAKE_SOURCE_DIR}/testbench/c/*.c")
+    "${CMAKE_SOURCE_DIR}/verification/asm/*.S"
+    "${CMAKE_SOURCE_DIR}/verification/asm/*.s"
+    "${CMAKE_SOURCE_DIR}/verification/c/*.c"
+    "${CMAKE_SOURCE_DIR}/bench/programs/*.S"
+    "${CMAKE_SOURCE_DIR}/bench/programs/*.c")
+list(APPEND ALL_PROGRAM_SOURCES
+    "${CMAKE_SOURCE_DIR}/tb/f1/f1.S"
+    "${CMAKE_SOURCE_DIR}/tb/reference/pdf.s")
 
 set(ALL_PROGRAM_HEXES "")
 foreach(source IN LISTS ALL_PROGRAM_SOURCES)
@@ -77,67 +87,144 @@ foreach(source IN LISTS ALL_PROGRAM_SOURCES)
 endforeach()
 add_custom_target(programs DEPENDS ${ALL_PROGRAM_HEXES})
 
-# Verilator + GoogleTest testbenches
-if(BUILD_TESTING)
-    find_package(verilator 5 HINTS $ENV{VERILATOR_ROOT})
-    find_package(GTest)
-    if(NOT verilator_FOUND OR NOT GTest_FOUND)
-        message(FATAL_ERROR "Verilator 5 and GoogleTest are required. Run `make deps` to install them.")
+# Shared C++ helpers in include/ (simulator, CPU view, program loading), used by the
+# testbenches and the Vbuddy runner. Linking this also builds the programs first.
+add_library(sim_support INTERFACE)
+target_include_directories(sim_support INTERFACE "${CMAKE_SOURCE_DIR}/include")
+target_compile_definitions(sim_support INTERFACE
+    PROGRAM_DIR="${PROGRAM_DIR}"
+    RISCV_GCC="${RISCV_GCC}"
+    RISCV_OBJCOPY="${RISCV_OBJCOPY}"
+    RISCV_OBJDUMP="${RISCV_OBJDUMP}"
+    RISCV_ELF_FLAGS="${RISCV_ELF_FLAGS_STR}"
+    RISCV_HEX_FLAGS="${RISCV_HEX_FLAGS_STR}"
+    RISCV_DIS_FLAGS="${RISCV_DIS_FLAGS_STR}"
+    RISCV_HALT_SOURCE="${RISCV_RUNTIME_DIR}/halt.S")
+add_dependencies(sim_support programs)
+
+find_package(verilator 5 HINTS $ENV{VERILATOR_ROOT})
+if(NOT verilator_FOUND)
+    message(FATAL_ERROR "Verilator 5 is required. Run `make deps` to install it.")
+endif()
+find_package(Threads REQUIRED)
+
+set(RTL_DIR "${CMAKE_SOURCE_DIR}/rtl")
+file(GLOB RTL_SOURCES CONFIGURE_DEPENDS "${RTL_DIR}/*.sv")
+# Package must compile before modules that import it
+list(REMOVE_ITEM RTL_SOURCES "${RTL_DIR}/types.sv")
+list(PREPEND RTL_SOURCES "${RTL_DIR}/types.sv")
+
+# Branch predictors: every name rtl/branch_predictor.sv implements. Add a name here when you
+# add a predictor there. BP picks the one the CPU is built with (tests, Vbuddy, `make bench`);
+# `make bench-bp` compares the ones in BP_COMPARE (empty: all of them).
+set(BP_KINDS not_taken btfn bimodal gshare)
+set(BP "not_taken" CACHE STRING "Branch predictor the CPU is built with")
+set_property(CACHE BP PROPERTY STRINGS ${BP_KINDS})
+set(BP_COMPARE "" CACHE STRING "Branch predictors make bench-bp compares (empty: all)")
+separate_arguments(BP_COMPARE_LIST UNIX_COMMAND "${BP_COMPARE}")  # `make` passes a space-separated list
+if(NOT BP_COMPARE_LIST)
+    set(BP_COMPARE_LIST ${BP_KINDS})
+endif()
+list(JOIN BP_KINDS ", " bp_names)
+foreach(bp IN LISTS BP BP_COMPARE_LIST)
+    if(NOT bp IN_LIST BP_KINDS)
+        message(FATAL_ERROR "Unknown branch predictor '${bp}'. Choose from: ${bp_names}")
     endif()
-    find_package(Threads REQUIRED)
+endforeach()
+
+# Verilate one RTL module into <target> as C++ class <prefix>; extra arguments go to Verilator.
+# USE_PLUSARGS lets the memories take +PROGRAM=/+DATA= instead of program.hex/data.hex
+# (tb/doit.sh builds without it). rtl/ is on the include path for top.sv's `include "types.sv".
+function(verilate_rtl target module prefix)
+    verilate("${target}"
+        SOURCES ${RTL_SOURCES}
+        INCLUDE_DIRS "${RTL_DIR}"
+        TOP_MODULE "${module}"
+        PREFIX "${prefix}"
+        TRACE_FST
+        VERILATOR_ARGS --Wall -Wno-fatal -Wno-EOFNEWLINE -DUSE_PLUSARGS ${ARGN})
+endfunction()
+
+# The static library <module>_model (C++ class Vdut); extra arguments go to Verilator.
+function(add_rtl_model module)
+    add_library("${module}_model" STATIC)
+    verilate_rtl("${module}_model" "${module}" Vdut ${ARGN})
+    target_link_libraries("${module}_model" PUBLIC sim_support Threads::Threads)
+endfunction()
+
+# The CPU with predictor BP, shared by the top testbench, the Vbuddy runner and bench_cpu so it
+# is only verilated once.
+add_rtl_model(top "-GBP_TYPE=\"${BP}\"")
+
+# Vbuddy runner for the F1 and PDF programs on the real board (`make f1` / `make pdf`).
+add_executable(vbuddy_cpu
+    "${CMAKE_SOURCE_DIR}/vbuddy/vbuddy_cpu.cpp"
+    "${CMAKE_SOURCE_DIR}/vbuddy/vbuddy_device.cpp")
+target_include_directories(vbuddy_cpu PRIVATE "${CMAKE_SOURCE_DIR}/vbuddy")
+target_link_libraries(vbuddy_cpu PRIVATE top_model)
+
+# Benchmark runners, both from bench/bench_cpu.cpp. Each gets a generated bench_models.hpp that
+# lists the CPU models it holds as BENCH_MODELS(X): X(<model class>, "<predictor>") per model.
+#   bench_cpu  the CPU as built (predictor BP)                     `make bench`
+#   bench_bp   one CPU per predictor in BP_COMPARE, class Vtop_<bp>  `make bench-bp`
+function(add_bench target header)
+    set(dir "${CMAKE_BINARY_DIR}/bench/${target}")
+    file(GENERATE OUTPUT "${dir}/bench_models.hpp" CONTENT "// Generated by CMakeLists.txt (add_bench).
+#pragma once
+${header}")
+    add_executable("${target}" "${CMAKE_SOURCE_DIR}/bench/bench_cpu.cpp")
+    target_include_directories("${target}" PRIVATE "${dir}")
+    target_compile_definitions("${target}" PRIVATE SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+endfunction()
+
+add_bench(bench_cpu "#define BENCH_MODELS(X) X(Vdut, \"${BP}\")\n")
+target_link_libraries(bench_cpu PRIVATE top_model)
+
+add_library(bp_models STATIC)
+target_link_libraries(bp_models PUBLIC sim_support Threads::Threads)
+set(bp_includes "")
+set(bp_entries "")
+foreach(bp IN LISTS BP_COMPARE_LIST)
+    verilate_rtl(bp_models top "Vtop_${bp}" "-GBP_TYPE=\"${bp}\"")
+    string(APPEND bp_includes "#include \"Vtop_${bp}.h\"\n#include \"Vtop_${bp}___024root.h\"\n")
+    string(APPEND bp_entries " X(Vtop_${bp}, \"${bp}\")")
+endforeach()
+add_bench(bench_bp "${bp_includes}#define BENCH_COMPARE 1\n#define BENCH_MODELS(X)${bp_entries}\n")
+target_link_libraries(bench_bp PRIVATE bp_models)
+
+# GoogleTest testbenches: verification/tests/<module>/*.cpp -> <module>_test, with <module> as the
+# verilated top. Each gtest case is its own ctest entry, e.g. "top.CpuIntegration.F1Lights...".
+if(BUILD_TESTING)
+    find_package(GTest)
+    if(NOT GTest_FOUND)
+        message(FATAL_ERROR "GoogleTest is required. Run `make deps` to install it.")
+    endif()
     include(GoogleTest)
 
-    set(TESTBENCH_DIR "${CMAKE_SOURCE_DIR}/testbench")
-    set(WAVES_DIR "${CMAKE_SOURCE_DIR}/build/waves")
-    file(GLOB RTL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/rtl/*.sv")
-    # Package must compile before modules that import it
-    list(REMOVE_ITEM RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
-    list(PREPEND RTL_SOURCES "${CMAKE_SOURCE_DIR}/rtl/types.sv")
-    
-    file(GLOB TEST_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*.cpp")
-    file(GLOB TESTBENCH_COMMON_SOURCES CONFIGURE_DEPENDS "${TESTBENCH_DIR}/src/*.cpp")
-    file(GLOB TEST_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${TESTBENCH_DIR}/tests/*")
+    set(VERIFICATION_DIR "${CMAKE_SOURCE_DIR}/verification")
+    file(GLOB TEST_MODULE_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${VERIFICATION_DIR}/tests/*")
 
     set(TEST_TARGETS "")
     foreach(dir IN LISTS TEST_MODULE_DIRS)
-        if(NOT IS_DIRECTORY "${dir}")
-            continue()               # skips test_bench.hpp etc.
-        endif()
         get_filename_component(module "${dir}" NAME)   # folder name = RTL top module
         file(GLOB sources CONFIGURE_DEPENDS "${dir}/*.cpp")
-        if(NOT sources)
+        if(NOT IS_DIRECTORY "${dir}" OR NOT sources)
             continue()
+        endif()
+        if(NOT TARGET "${module}_model")
+            add_rtl_model("${module}")
         endif()
 
         set(test_name "${module}_test")
         add_executable("${test_name}" ${sources})
-        target_include_directories("${test_name}" PRIVATE "${TESTBENCH_DIR}/tests/include" "${dir}")
-        target_link_libraries("${test_name}" PRIVATE GTest::gtest_main Threads::Threads)
-        verilate("${test_name}"
-            SOURCES ${RTL_SOURCES}
-            TOP_MODULE "${module}"
-            PREFIX Vdut
-            TRACE_FST
-            VERILATOR_ARGS --Wall -Wno-fatal -Wno-EOFNEWLINE)
-
-        add_dependencies("${test_name}" programs)
+        target_include_directories("${test_name}" PRIVATE "${dir}")
+        target_link_libraries("${test_name}" PRIVATE "${module}_model" GTest::gtest_main)
         target_compile_definitions("${test_name}" PRIVATE
-            PROGRAM_DIR="${PROGRAM_DIR}"
-            RISCV_GCC="${RISCV_GCC}"
-            RISCV_OBJCOPY="${RISCV_OBJCOPY}"
-            RISCV_OBJDUMP="${RISCV_OBJDUMP}"
-            RISCV_ELF_FLAGS="${RISCV_ELF_FLAGS_STR}"
-            RISCV_HEX_FLAGS="${RISCV_HEX_FLAGS_STR}"
-            RISCV_DIS_FLAGS="${RISCV_DIS_FLAGS_STR}"
-            RISCV_HALT_SOURCE="${RISCV_RUNTIME_DIR}/halt.S"
-            WAVES_DIR="${WAVES_DIR}/${module}"
-        )
+            WAVES_DIR="${CMAKE_BINARY_DIR}/waves/${module}")
 
-        # Register each gtest case as its own ctest entry, e.g. "top.CpuTestbench.CounterProgram".
         gtest_discover_tests("${test_name}"
             TEST_PREFIX "${module}."
-            WORKING_DIRECTORY "${TESTBENCH_DIR}")
-
+            WORKING_DIRECTORY "${VERIFICATION_DIR}")
         list(APPEND TEST_TARGETS "${test_name}")
     endforeach()
     add_custom_target(tests DEPENDS ${TEST_TARGETS})
