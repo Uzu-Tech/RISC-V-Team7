@@ -1,7 +1,12 @@
 #pragma once
 
-// Helpers for simulating the whole CPU (rtl/top.sv verilated with PREFIX Vdut).
-// No GoogleTest dependency, so the testbenches and the Vbuddy runner share it.
+// Helpers for simulating the whole CPU (rtl/top.sv). No GoogleTest dependency, so the
+// testbenches, bench and Vbuddy runner share it.
+//
+// The helpers are templates on the Verilated model class, so one program can hold several CPU
+// models (bench/bench_cpu.cpp builds one per branch predictor). Code built against the usual
+// model (PREFIX Vdut, see add_rtl_model in CMakeLists.txt) uses the aliases at the bottom:
+// CpuSim, CpuView and CpuRunner.
 
 #include <cstdint>
 #include <iomanip>
@@ -9,15 +14,12 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
-#include "Vdut.h"
-#include "Vdut___024root.h"
 #include "program.hpp"
 #include "riscv.hpp"
 #include "simulator.hpp"
-
-using CpuSim = TestBench::Simulator<Vdut>;
 
 inline std::string hex32(std::uint32_t value) {
     std::ostringstream out;
@@ -26,16 +28,16 @@ inline std::string hex32(std::uint32_t value) {
 }
 
 // Hold the CPU in reset for one cycle, leaving the PC at the start of instruction memory.
-inline void reset(CpuSim& sim) {
+template <typename Model>
+void reset(TestBench::Simulator<Model>& sim) {
     sim->rst = 1;
     sim.tick();
     sim->rst = 0;
     sim.eval();
 }
 
-
 struct Perf {
-    std::uint64_t cycles; 
+    std::uint64_t cycles;
     std::uint32_t instrs_retired, branches, mispredicts, stalls;
 };
 
@@ -47,14 +49,18 @@ struct Metrics {
 };
 
 // Read-only view of internal CPU state (signals marked verilator public_flat_rd).
-class CpuView {
+template <typename Model>
+class CpuViewOf {
+    // The model's internal state class, e.g. Vdut___024root for Model = Vdut.
+    using Root = std::remove_cvref_t<decltype(*std::declval<const Model&>().rootp)>;
+
 public:
     static constexpr uint32_t IMEM_BASE = 0xBFC0'0000;
 
-    explicit CpuView(const Vdut& m) : r_(*m.rootp) {}
+    explicit CpuViewOf(const Model& m) : r_(*m.rootp) {}
 
     // Fetch PC: the next instruction to be fetched (it may be on a path a branch later discards).
-    uint32_t pc() const { return r_.top__DOT__PC; }
+    uint32_t pc() const { return r_.top__DOT__pc; }
 
     // The instruction in Write Back: when retire_valid() is true it is a real instruction (not a
     // bubble) and its register write lands on the next clock edge. Flushed instructions never
@@ -64,7 +70,7 @@ public:
     // True if the instruction at `pc` is in Write Back, retiring on the next tick.
     bool retiring(uint32_t pc) const { return retire_valid() && retire_pc() == pc; }
 
-    uint32_t reg(unsigned i) const { return r_.top__DOT__u_writeback__DOT__u_regfile__DOT__registers[i]; }
+    uint32_t reg(unsigned i) const { return r_.top__DOT__u_decode__DOT__u_regfile__DOT__registers[i]; }
     uint32_t reg(std::string_view name) const { return reg(RISCV::reg_index(name)); }
 
     std::string dump_regs() const {
@@ -96,7 +102,7 @@ public:
     }
 
 private:
-    const Vdut___024root& r_;
+    const Root& r_;
 };
 
 // Runs a program on the CPU and follows each instruction as it retires (writes its result).
@@ -104,19 +110,23 @@ private:
 // down a path a branch later discards, so progress is tracked in Write Back instead.
 // Advance with tick() / step() / run_to_label() rather than sim().tick(), so retired_pc() stays right.
 // Shared by the testbenches (verification/tests/top/cpu_testbench.hpp), bench and Vbuddy runner.
-class CpuRunner {
+template <typename Model>
+class CpuRunnerOf {
 public:
+    using Sim = TestBench::Simulator<Model>;
+    using View = CpuViewOf<Model>;
+
     // Runs build/programs/<program>/ unless config.program gives another hex file (e.g. one from
     // Program::build_program). Starts held in reset for one cycle.
-    explicit CpuRunner(std::string program, TestBench::Config config = {})
+    explicit CpuRunnerOf(std::string program, TestBench::Config config = {})
         : program_(std::move(program)) {
         if (config.program.empty()) config.program = Program::program_path(program_);
-        sim_ = std::make_unique<CpuSim>(config);
+        sim_ = std::make_unique<Sim>(config);
         reset();
     }
 
-    CpuSim& sim() { return *sim_; }
-    CpuView view() const { return CpuView(sim_->get()); }
+    Sim& sim() { return *sim_; }
+    View view() const { return View(sim_->get()); }
 
     // Hold the CPU in reset for one cycle; the pipeline empties and fetch restarts at IMEM_BASE.
     void reset() {
@@ -167,6 +177,16 @@ public:
 
 private:
     std::string program_;
-    std::unique_ptr<CpuSim> sim_;
+    std::unique_ptr<Sim> sim_;
     uint32_t retired_pc_ = 0;
 };
+
+// The usual CPU model. A target that links one (e.g. top_model) has Vdut.h on its include path.
+#if __has_include("Vdut.h")
+#include "Vdut.h"
+#include "Vdut___024root.h"
+
+using CpuSim = TestBench::Simulator<Vdut>;
+using CpuView = CpuViewOf<Vdut>;
+using CpuRunner = CpuRunnerOf<Vdut>;
+#endif

@@ -1,156 +1,153 @@
+/* verilator lint_off UNUSEDSIGNAL */  // trigger: the F1 program starts its sequence automatically
 `include "types.sv"
 
-// Port list matches the interface required by tb/doit.sh (see tb/verification.md).
 module top
     import types::*;
-(
-    input   logic        clk,
-    input   logic        rst,
-    /* verilator lint_off UNUSEDSIGNAL */
-    input   logic        trigger,   // Not used: the F1 program starts its sequence automatically
-    /* verilator lint_on UNUSEDSIGNAL */
-    output  logic [31:0] a0
+#(
+    // Branch predictor in Fetch, by name (see branch_predictor.sv). The CMake build sets it
+    // with `make ... BP=<name>`; the tb/doit.sh flow uses this default.
+    parameter string BP_TYPE = "not_taken"
+) (
+    input  logic        clk,
+    input  logic        rst,
+    input  logic        trigger,    // Not used: the F1 program starts its sequence automatically
+
+    output logic [31:0] a0
 );
-    logic [31:0] PC /* verilator public_flat_rd */;
-    logic [31:0] instr_F, pc_D;
-    logic        valid_D;
-    instruction_t instr_D;
-    logic [31:0] rs1_read_D, rs2_read_D;
+    // Each pair is one instruction before and after its pipeline register.
+    fetch_data_t     fetch_data_F,    fetch_data_D;
+    decode_data_t    decoded_data_D,  decoded_data_E;
+    execute_data_t   executed_data_E, executed_data_M;
+    writeback_data_t wb_data_M,       wb_data_W;
 
-    // Each pair carries one instruction before and after its pipeline register.
-    decode_data_t decoded_D, decoded_E;
-    execute_data_t executed_E, executed_M;
-    writeback_data_t result_M, result_W;
+    // Execute -> Fetch
+    redirect_t  redirect;
+    bp_update_t bp_update;
 
-    // The instruction in Write Back, which retires (its register write lands) on the next
-    // clock edge. Only read by the testbenches and Vbuddy runner (include/cpu.hpp).
-    logic        retire_valid /* verilator public_flat_rd */;
-    logic [31:0] retire_pc    /* verilator public_flat_rd */;
+    // Hazard control
+    logic stall_if, stall_id, flush_id, flush_ex, load_use;
 
-    logic redirect;
-    logic [31:0] redirect_pc;
-    logic stall_if, stall_id, flush_id, flush_ex;
-    logic mem_result_ready;
+    // Debugging signals, read by the testbenches and Vbuddy runner (include/cpu.hpp).
+    logic [31:0] pc           /* verilator public_flat_rd */;  // Fetch PC
+    logic        retire_valid /* verilator public_flat_rd */;  // Instruction in Write Back retires
+    logic [31:0] retire_pc    /* verilator public_flat_rd */;  // on the next clock edge.
 
-    // For perf counter
-    logic load_use;
-    logic branch_instr;
+    assign pc           = fetch_data_F.pc;
+    assign retire_valid = wb_data_W.valid;
+    assign retire_pc    = wb_data_W.pc;
 
-    fetch u_fetch (
-        .clk         (clk),
-        .rst         (rst),
-        .stall_if    (stall_if),
-        .redirect    (redirect),
-        .redirect_pc (redirect_pc),
+    // ----- Fetch -----
 
-        .pc_F        (PC),
-        .instr_F     (instr_F)
+    fetch #(.BP_TYPE(BP_TYPE)) u_fetch (
+        .clk        (clk),
+        .rst        (rst),
+        .stall_if   (stall_if),
+        .redirect   (redirect),
+        .bp_update  (bp_update),
+
+        .fetch_data (fetch_data_F)
     );
 
-    if_id u_if_id (
-        .clk      (clk),
-        .rst      (rst),
-        .stall_id (stall_id),
-        .flush_id (flush_id),
+    pipe_reg #(.T(fetch_data_t)) u_if_id (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (stall_id),
+        .flush (flush_id),          // Wrong path
+        .d     (fetch_data_F),
 
-        .instr_F  (instr_F),
-        .pc_F     (PC),
-
-        .instr_D  (instr_D),
-        .pc_D     (pc_D),
-        .valid_D  (valid_D)
+        .q     (fetch_data_D)
     );
+
+    // ----- Decode (also holds the register file, written by Write Back) -----
 
     decode u_decode (
-        .instr_D    (instr_D),
-        .pc_D       (pc_D),
-        .valid_D    (valid_D),
-        .rs1_read_D (rs1_read_D),
-        .rs2_read_D (rs2_read_D),
-        .result_W   (result_W),
-        .decoded_D  (decoded_D)
+        .clk          (clk),
+        .rst          (rst),
+        .fetched_data (fetch_data_D),
+        .wb_data      (wb_data_W),
+
+        .decoded_data (decoded_data_D),
+        .a0           (a0)
     );
 
-    id_ex u_id_ex (
-        .clk       (clk),
-        .rst       (rst),
-        .flush_ex  (flush_ex),
-        .decoded_D (decoded_D),
-        .decoded_E (decoded_E)
+    pipe_reg #(.T(decode_data_t)) u_id_ex (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (flush_ex),          // Load-use bubble or wrong path
+        .d     (decoded_data_D),
+
+        .q     (decoded_data_E)
     );
+
+    // ----- Execute -----
 
     execute u_execute (
-        .decoded_E        (decoded_E),
-        .result_M         (result_M),
-        .result_W         (result_W),
-        .mem_result_ready (mem_result_ready),
-        .executed_E       (executed_E),
-        .redirect         (redirect),
-        .redirect_pc      (redirect_pc)
+        .decoded_data  (decoded_data_E),
+        .wb_data_M     (wb_data_M),
+        .wb_data_W     (wb_data_W),
+
+        .executed_data (executed_data_E),
+        .redirect      (redirect),
+        .bp_update     (bp_update)
     );
 
-    ex_mem u_ex_mem (
-        .clk        (clk),
-        .rst        (rst),
-        .executed_E (executed_E),
-        .executed_M (executed_M)
+    pipe_reg #(.T(execute_data_t)) u_ex_mem (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (1'b0),
+        .d     (executed_data_E),
+
+        .q     (executed_data_M)
     );
+
+    // ----- Memory -----
 
     memory u_memory (
-        .clk              (clk),
-        .rst              (rst),
-        .executed_M       (executed_M),
-        .result_M         (result_M),
-        .mem_result_ready (mem_result_ready)
+        .clk           (clk),
+        .rst           (rst),
+        .executed_data (executed_data_M),
+
+        .wb_data       (wb_data_M)
     );
 
-    mem_wb u_mem_wb (
-        .clk      (clk),
-        .rst      (rst),
-        .result_M (result_M),
-        .valid_M  (executed_M.valid),
-        .pc_M     (executed_M.pc),
-        .result_W (result_W),
-        .valid_W  (retire_valid),
-        .pc_W     (retire_pc)
+    pipe_reg #(.T(writeback_data_t)) u_mem_wb (
+        .clk   (clk),
+        .rst   (rst),
+        .stall (1'b0),
+        .flush (1'b0),
+        .d     (wb_data_M),
+
+        .q     (wb_data_W)
     );
 
-    writeback u_writeback (
-        .clk        (clk),
-        .rst        (rst),
-        .result_W   (result_W),
-        .rs1_D      (instr_D.rs1),
-        .rs2_D      (instr_D.rs2),
-        .rs1_read_D (rs1_read_D),
-        .rs2_read_D (rs2_read_D),
-        .a0         (a0)
-    );
+    // ----- Hazards -----
 
     hazard_unit u_hazard_unit (
-        // Use x0 for unused source fields so they cannot cause a load stall.
-        .rs1_if_id         (decoded_D.uses_rs1 ? decoded_D.rs1 : 5'd0),
-        .rs2_if_id         (decoded_D.uses_rs2 ? decoded_D.rs2 : 5'd0),
-        .rsd_id_ex         (decoded_E.rd),
-        .result_src        (decoded_E.result_src),
-        .branch_mispredict (redirect),
-        .stall_if          (stall_if),
-        .stall_id          (stall_id),
-        .flush_id          (flush_id),
-        .flush_ex          (flush_ex),
-        .load_use          (load_use)
+        .decoded_D (decoded_data_D),
+        .decoded_E (decoded_data_E),
+        .redirect  (redirect),
+
+        .stall_if  (stall_if),
+        .stall_id  (stall_id),
+        .flush_id  (flush_id),
+        .flush_ex  (flush_ex),
+        .load_use  (load_use)
     );
 
-    // Every branch and jump, counted once as it resolves in Execute (where `redirect` comes from).
-    // Bubbles, including flushed wrong-path instructions, have valid = 0.
-    assign branch_instr = decoded_E.valid && decoded_E.pc_src != PC_PLUS4;
+    // ----- Performance counters -----
+
+    logic branch_instr;
+    assign branch_instr = decoded_data_E.valid && decoded_data_E.ex.pc_src != PC_PLUS4;
 
     perf_counter u_perf_counter (
         .clk            (clk),
         .rst            (rst),
         .retired_instr  (retire_valid),
-        .load_use_stall (load_use),
         .branch_instr   (branch_instr),
-        .mispredict     (redirect)
+        .mispredict     (redirect.valid),
+        .load_use_stall (load_use)
     );
 
 endmodule

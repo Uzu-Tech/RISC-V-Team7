@@ -5,6 +5,7 @@ module data_mem
     input  logic [3:0]  byte_enable, // Bit i enables writing mem[addr + i]
     input  logic [31:0] addr,
     input  logic [31:0] write_data,
+
     output logic [31:0] read_data
 );
     logic [7:0] mem [0:(1 << DATA_ADDR_WIDTH) - 1];
@@ -14,6 +15,7 @@ module data_mem
         // in CMake builds (see instr_mem for why plusargs are behind USE_PLUSARGS).
         // The file is the pdf program's input array, so it is loaded at DATA_LOAD_BASE.
         string data_file = "data.hex";
+        
 `ifdef USE_PLUSARGS
         void'($value$plusargs("DATA=%s", data_file));
 `endif

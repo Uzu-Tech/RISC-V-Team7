@@ -1,95 +1,87 @@
+/* verilator lint_off UNUSEDSIGNAL */  // rs1 and rs2 are not decoded here
 module control_unit
     import types::*;
 (
-    input   logic [6:0]     opcode,
-    input   logic [2:0]     funct3,
-    input   logic           funct7b5, //only bit 5 of funct7 needed
-    output  logic           reg_write,
-    output  imm_type_t      imm_src,
-    output  logic           alu_src,
-    output  alu_ctrl_t      alu_ctrl,
-    output  logic           mem_write,
-    output  pc_src_t        pc_src,
-    output  result_src_t    result_src,
-    output  mem_size_t      mem_size,
-    output  logic           mem_signed
+    input  instruction_t instr,
 
+    output imm_type_t    imm_src,   // Only Decode uses this, so it's not in a group
+    output ex_ctrl_t     ex,
+    output mem_ctrl_t    mem,
+    output wb_ctrl_t     wb
 );
-    always_comb begin : control_unit_logic
-
-     //default values
-        reg_write = 1'b0;
-        alu_src = 1'b0;
-        alu_ctrl = ALU_ADD;
+    always_comb begin
+        // Defaults to a NOP
         imm_src = IMM_I;
-        pc_src = PC_PLUS4;
-        mem_write = 1'b0;
-        result_src = RESULT_ALU;
-        mem_size = WORD;
-        mem_signed = 1'b0;
+        ex  = '{alu_ctrl:    ALU_ADD,
+                alu_src:     1'b0,
+                pc_src:      PC_PLUS4,
+                branch_type: branch_t'(instr.funct3)};
 
-        case (opcode)
-            OPCODE_OP_IMM: begin // I-type ALU: ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI
-                reg_write = 1'b1;
-                alu_src = 1'b1;
-                // so it only selects the alternate op for SRAI (There is no SUBI just ADDI).
-                alu_ctrl = alu_ctrl_t'({funct7b5 && funct3 == FUNCT3_SRL_SRA, funct3});
+        mem = '{write:       1'b0,
+                size:        mem_size_t'(instr.funct3[1:0]),  // Only matters for loads/stores
+                is_signed:   !instr.funct3[2]};
+
+        wb  = '{rd:          instr.rd,
+                reg_write:   1'b0,
+                result_src:  RESULT_ALU};
+
+        case (instr.opcode)
+            OPCODE_OP_IMM: begin // ADDI, SLTI, ..., SRAI
+                wb.reg_write = 1'b1;
+                ex.alu_src   = 1'b1;
+                // funct7b5 only selects SRAI here; there is no SUBI.
+                ex.alu_ctrl  = alu_ctrl_t'({instr.funct7[5] && instr.funct3 == FUNCT3_SRL_SRA,
+                                            instr.funct3});
             end
 
-            OPCODE_OP: begin // R-type ALU: funct7b5 selects SUB / SRA
-                reg_write = 1'b1;
-                alu_ctrl = alu_ctrl_t'({funct7b5, funct3});
+            OPCODE_OP: begin // R-type: funct7b5 selects SUB / SRA
+                wb.reg_write = 1'b1;
+                ex.alu_ctrl  = alu_ctrl_t'({instr.funct7[5], instr.funct3});
             end
 
-            OPCODE_BRANCH: begin // B-type: branch_unit compares rs1/rs2 using funct3
-                imm_src = IMM_B;
-                pc_src = PC_BRANCH;
+            OPCODE_BRANCH: begin
+                imm_src   = IMM_B;
+                ex.pc_src = PC_BRANCH;
             end
 
-            OPCODE_LOAD: begin // funct3[1:0] = size, funct3[2] = unsigned
-                reg_write = 1'b1;
-                alu_src = 1'b1;
-                result_src = RESULT_MEM;
-                mem_size = mem_size_t'(funct3[1:0]);
-                mem_signed = ~funct3[2];
+            OPCODE_LOAD: begin
+                wb.reg_write  = 1'b1;
+                wb.result_src = RESULT_MEM;
+                ex.alu_src    = 1'b1;
             end
 
-            OPCODE_STORE: begin // funct3[1:0] = size
-                alu_src = 1'b1;
-                imm_src = IMM_S;
-                mem_write = 1'b1;
-                mem_size = mem_size_t'(funct3[1:0]);
+            OPCODE_STORE: begin
+                imm_src    = IMM_S;
+                ex.alu_src = 1'b1;
+                mem.write  = 1'b1;
             end
 
-            OPCODE_LUI: begin // U-type: Load Upper Immediate
-                reg_write = 1'b1;
-                imm_src = IMM_U;
-                result_src = RESULT_IMM;
+            OPCODE_LUI: begin
+                imm_src       = IMM_U;
+                wb.reg_write  = 1'b1;
+                wb.result_src = RESULT_IMM;
             end
 
-            OPCODE_AUIPC: begin // U-type: Add Upper Immediate to PC
-                reg_write = 1'b1;
-                imm_src = IMM_U;
-                result_src = RESULT_PC_IMM;
+            OPCODE_AUIPC: begin
+                imm_src       = IMM_U;
+                wb.reg_write  = 1'b1;
+                wb.result_src = RESULT_PC_IMM;
             end
 
-            OPCODE_JAL: begin // J-type: Jump and Link
-                reg_write = 1'b1;
-                imm_src = IMM_J;
-                result_src = RESULT_PC4;
-                pc_src = PC_OFFSET;
+            OPCODE_JAL: begin
+                imm_src       = IMM_J;
+                ex.pc_src     = PC_OFFSET;
+                wb.reg_write  = 1'b1;
+                wb.result_src = RESULT_PC4;
             end
 
-            OPCODE_JALR: begin // I-type: Jump and Link Register
-                reg_write = 1'b1;
-                imm_src = IMM_I;
-                alu_src = 1'b1;
-                result_src = RESULT_PC4;
-                pc_src = PC_REG;
+            OPCODE_JALR: begin
+                ex.pc_src     = PC_REG;
+                wb.reg_write  = 1'b1;
+                wb.result_src = RESULT_PC4;
             end
 
-            default: begin end
+            default: ;
         endcase
     end
-
 endmodule

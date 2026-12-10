@@ -1,10 +1,11 @@
-module instr_mem 
+module instr_mem
     import types::*;
 #(
     parameter logic [31:0] BASE = INSTR_BASE,
     parameter int          SIZE = 1 << INSTR_ADDR_WIDTH
 ) (
     input  logic [31:0] addr,
+
     output logic [31:0] instr
 );
     logic [7:0] mem [0 : SIZE - 1] /*verilator public_flat_rd*/;
@@ -19,6 +20,7 @@ module instr_mem
         // compiled out otherwise because Verilator aborts on $value$plusargs when the
         // C++ side never called commandArgs(), as tb/tests/verify.cpp doesn't.
         string program_file = "program.hex";
+        
 `ifdef USE_PLUSARGS
         void'($value$plusargs("PROGRAM=%s", program_file));
 `endif

@@ -1,33 +1,54 @@
 module branch_unit
     import types::*;
 (
-    input  logic [31:0] pc, rs1, rs2, imm,
+    input  logic        valid,
+    input  logic [31:0] pc,
+    input  logic [31:0] pc_plus4,
+    input  logic [31:0] rs1,
+    input  logic [31:0] rs2,
+    input  logic [31:0] imm,
     input  branch_t     branch_type,
     input  pc_src_t     pc_src,
-    output logic        redirect,
-    output logic [31:0] redirect_pc
-);
+    input  bp_pred_t    bp_pred,        // What Fetch guessed
 
-    logic taken;
+    output redirect_t   redirect,       // To Fetch: the guess was wrong
+    output bp_update_t  bp_update       // To the predictor: what really happened
+);
+    logic        eq, lt, ltu, cond, taken;
+    logic [31:0] target, actual_pc;
+
+    assign eq  = rs1 == rs2;
+    assign lt  = $signed(rs1) < $signed(rs2);
+    assign ltu = rs1 < rs2;
 
     always_comb begin
-        unique case (branch_type)
-            BEQ:  taken = (rs1 == rs2);
-            BNE:  taken = (rs1 != rs2);
-            BLT:  taken = ($signed(rs1) <  $signed(rs2));
-            BGE:  taken = ($signed(rs1) >= $signed(rs2));
-            BLTU: taken = (rs1 <  rs2);
-            BGEU: taken = (rs1 >= rs2);
-            default: taken = 1'b0;
+        case (branch_type)
+            BEQ:     cond = eq;
+            BNE:     cond = !eq;
+            BLT:     cond = lt;
+            BGE:     cond = !lt;
+            BLTU:    cond = ltu;
+            BGEU:    cond = !ltu;
+            default: cond = 1'b0;
         endcase
     end
 
-    assign redirect = ((pc_src == PC_BRANCH) && taken)
-                   || (pc_src == PC_OFFSET)
-                   || (pc_src == PC_REG);
-    always_comb begin
-        if (pc_src == PC_REG)   redirect_pc = (rs1 + imm) & ~32'd1;
-        else                    redirect_pc = pc + imm;
-    end
+    assign taken     = pc_src == PC_OFFSET || pc_src == PC_REG || (pc_src == PC_BRANCH && cond);
+    assign target    = (pc_src == PC_REG) ? (rs1 + imm) & ~32'd1 : pc + imm;
+    assign actual_pc = taken ? target : pc_plus4;
+
+    // Any difference means Fetch went the wrong way: wrong direction or wrong target.
+    assign redirect = '{
+        valid: valid && actual_pc != bp_pred.pred_pc,
+        pc:    actual_pc
+    };
+
+    assign bp_update = '{
+        valid:  valid && pc_src == PC_BRANCH,
+        pc:     pc,
+        taken:  taken,
+        target: target,
+        meta:   bp_pred.meta
+    };
 
 endmodule

@@ -1,3 +1,4 @@
+/* verilator lint_off UNUSEDSIGNAL */  // The counters are only read by the testbenches
 module perf_counter (
     input logic clk, 
     input logic rst,
@@ -6,13 +7,11 @@ module perf_counter (
     input logic mispredict,
     input logic load_use_stall
 );
-    /* verilator lint_off UNUSEDSIGNAL */
     logic [31:0] cycles             /*verilator public_flat_rd*/;
     logic [31:0] instrs_retired     /*verilator public_flat_rd*/;
     logic [31:0] branches           /*verilator public_flat_rd*/;
     logic [31:0] mispredicts        /*verilator public_flat_rd*/;
     logic [31:0] stalls             /*verilator public_flat_rd*/;     
-    /* verilator lint_on UNUSEDSIGNAL */
 
     always_ff @(posedge clk) begin
         if (rst) begin

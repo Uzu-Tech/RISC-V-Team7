@@ -13,6 +13,12 @@
 # Benchmarks (bench/, separate from the tests)
 #   make bench                               run every benchmark, print CPI, stalls, branch accuracy, ...
 #                                            and save them to bench/results.md
+#   make bench-bp                            run every benchmark on every branch predictor and save a
+#                                            side-by-side comparison to bench/bp_results.md
+#   make bench-bp BPS="not_taken gshare"     ... only on these predictors
+#
+# Branch predictor (rtl/branch_predictor.sv): add BP=<name> to test, bench, f1 or pdf, e.g.
+#   make bench BP=not_taken                  (names: BP_KINDS in CMakeLists.txt; default not_taken)
 #
 # Programs on the Vbuddy (needs vbuddy.cfg in the repo root, see vbuddy.cfg.example)
 #   make f1                                  F1 starting lights (tb/f1/f1.S)
@@ -30,8 +36,13 @@ TEST    ?=
 # Lecturers' flow
 VERIFY_TESTS ?=
 
+# Branch predictor the CPU is built with, and the ones bench-bp compares (empty: all)
+BP  ?= not_taken
+BPS ?=
+
 # Benchmarks
-BENCH_RESULTS ?= bench/results.md
+BENCH_RESULTS    ?= bench/results.md
+BENCH_BP_RESULTS ?= bench/bp_results.md
 
 # Vbuddy programs
 F1_HZ      ?= 830
@@ -40,12 +51,12 @@ DIST_FILE   = tb/reference/$(DIST).mem
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check bench vbuddy f1 pdf vbuddy-cfg deps clean
+.PHONY: all configure test verify check bench bench-bp vbuddy f1 pdf vbuddy-cfg deps clean
 
 all: test
 
 configure:
-	cmake -S . -B "$(BUILD)"
+	cmake -S . -B "$(BUILD)" -DBP="$(BP)" -DBP_COMPARE="$(BPS)"
 
 test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
@@ -65,6 +76,10 @@ check: test verify
 bench: configure
 	+cmake --build "$(BUILD)" --target bench_cpu
 	"$(BUILD)/bench_cpu" "$(BENCH_RESULTS)"
+
+bench-bp: configure
+	+cmake --build "$(BUILD)" --target bench_bp
+	"$(BUILD)/bench_bp" "$(BENCH_BP_RESULTS)"
 
 vbuddy: configure
 	+cmake --build "$(BUILD)" --target vbuddy_cpu

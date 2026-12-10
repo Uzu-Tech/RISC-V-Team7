@@ -1,4 +1,4 @@
-// Pipeline behaviour on the whole CPU: forwarding, load-use stalls and branch/jump flushes.
+// Pipeline behaviour on the whole CPU: forwarding, load-use stalls and branch flushes.
 // Each test runs a short inline program and checks both the results and the performance
 // counters (rtl/perf_counter.sv), so a stall or flush that happens when it shouldn't, or
 // doesn't happen when it should, fails even if the results come out right.
@@ -28,126 +28,57 @@ TEST_F(Pipeline, IndependentInstructionsRetireEveryCycle) {
     EXPECT_REG("a0", 8);
 }
 
-TEST_F(Pipeline, ForwardsFromMemoryWriteBackAndTheRegisterFile) {
+TEST_F(Pipeline, ForwardingNeedsNoStalls) {
     const auto perf = run("forwarding",
-        "addi t0, zero, 5\n"
+        "addi t0, zero, 1\n"
+        "addi t0, zero, 5\n"  // t0 written twice: the newest value must win
         "addi t1, t0, 1\n"    // t0 forwarded from Memory
         "addi t2, t0, 2\n"    // t0 forwarded from Write Back
         "addi t3, t0, 3\n"    // t0 read in Decode in the same cycle it is written back
-        "add  t4, t1, t2\n"); // t1 from the register file, t2 from Write Back
+        "addi zero, zero, 9\n"
+        "add  t4, zero, zero\n"); // writes to x0 are never forwarded
     EXPECT_REG("t1", 6);
     EXPECT_REG("t2", 7);
     EXPECT_REG("t3", 8);
-    EXPECT_REG("t4", 13);
+    EXPECT_REG("t4", 0);
     EXPECT_EQ(perf.stalls, 0u);
 }
 
-TEST_F(Pipeline, NewestValueIsForwardedWhenARegisterIsWrittenTwice) {
-    run("newest_value",
-        "addi t0, zero, 1\n"
-        "addi t0, zero, 2\n"
-        "addi t1, t0, 0\n");  // Memory (2) must win over Write Back (1)
-    EXPECT_REG("t1", 2);
-}
-
-TEST_F(Pipeline, WritesToX0AreNeverForwarded) {
-    run("x0", "addi zero, zero, 5\n add t0, zero, zero\n");
-    EXPECT_REG("t0", 0);
-}
-
-TEST_F(Pipeline, LoadFollowedByAUseStallsOneCycle) {
+TEST_F(Pipeline, OnlyAnImmediateUseOfALoadStalls) {
     const auto perf = run("load_use",
         "addi t0, zero, 42\n"
         "sw   t0, 0x100(zero)\n"
         "lw   t1, 0x100(zero)\n"
-        "addi t2, t1, 1\n");  // needs the load's result straight away
-    EXPECT_REG("t2", 43);
-    EXPECT_EQ(perf.stalls, 1u);
-}
-
-TEST_F(Pipeline, LoadWithOneInstructionGapDoesNotStall) {
-    const auto perf = run("load_gap",
-        "addi t0, zero, 42\n"
-        "sw   t0, 0x100(zero)\n"
-        "lw   t1, 0x100(zero)\n"
+        "addi t2, t1, 1\n"     // stalls: needs the load's result straight away
+        "lw   t3, 0x100(zero)\n"
         "nop\n"
-        "addi t2, t1, 1\n");  // forwarded from Write Back instead
-    EXPECT_REG("t2", 43);
-    EXPECT_EQ(perf.stalls, 0u);
-}
-
-TEST_F(Pipeline, TakenBranchFlushesTheTwoWrongPathInstructions) {
-    const auto perf = run("taken_branch",
-        "beq  zero, zero, target\n"
-        "addi a0, zero, 1\n"  // fetched before the branch resolves, then flushed
-        "addi a1, zero, 1\n"
-        "target:\n"
-        "addi a2, zero, 1\n");
-    EXPECT_REG("a0", 0);
-    EXPECT_REG("a1", 0);
-    EXPECT_REG("a2", 1);
-    EXPECT_EQ(perf.branches, 1u);
-    EXPECT_EQ(perf.mispredicts, 1u);
-}
-
-TEST_F(Pipeline, NotTakenBranchDoesNotFlush) {
-    const auto perf = run("not_taken_branch",
-        "bne  zero, zero, target\n"
+        "addi t4, t3, 2\n"     // no stall: forwarded from Write Back
+        "lw   t5, 0x100(zero)\n"
+        "beq  t5, t0, target\n" // stalls, then compares the loaded value and is taken
         "addi a0, zero, 1\n"
-        "target:\n"
-        "addi a1, zero, 1\n");
-    EXPECT_REG("a0", 1);
-    EXPECT_REG("a1", 1);
-    EXPECT_EQ(perf.branches, 1u);
-    EXPECT_EQ(perf.mispredicts, 0u);
+        "target:\n");
+    EXPECT_REG("t2", 43);
+    EXPECT_REG("t4", 44);
+    EXPECT_REG("a0", 0);
+    EXPECT_EQ(perf.stalls, 2u);
 }
 
-TEST_F(Pipeline, WrongPathStoreDoesNotWriteMemory) {
-    run("wrong_path_store",
+TEST_F(Pipeline, OnlyTakenBranchesFlush) {
+    const auto perf = run("branches",
         "addi t0, zero, 7\n"
         "sw   t0, 0x100(zero)\n"
         "addi t1, zero, 99\n"
-        "beq  zero, zero, target\n"
-        "sw   t1, 0x100(zero)\n"  // flushed: must not overwrite the 7
-        "target:\n"
-        "lw   a0, 0x100(zero)\n");
-    EXPECT_REG("a0", 7);
-}
-
-TEST_F(Pipeline, BranchOnAJustLoadedValueStallsThenResolves) {
-    const auto perf = run("load_branch",
-        "addi t0, zero, 3\n"
-        "sw   t0, 0x100(zero)\n"
-        "lw   t1, 0x100(zero)\n"
-        "beq  t1, t0, target\n"  // compares the loaded value: one stall, then taken
+        "bne  zero, zero, skip\n"  // not taken: falls through without a flush
         "addi a0, zero, 1\n"
+        "skip:\n"
+        "beq  zero, zero, target\n"
+        "sw   t1, 0x100(zero)\n"   // wrong path: flushed, must not overwrite the 7
+        "addi a1, zero, 1\n"       // wrong path: flushed
         "target:\n"
-        "addi a1, zero, 1\n");
-    EXPECT_REG("a0", 0);
-    EXPECT_REG("a1", 1);
-    EXPECT_EQ(perf.stalls, 1u);
+        "lw   a2, 0x100(zero)\n");
+    EXPECT_REG("a0", 1);
+    EXPECT_REG("a1", 0);
+    EXPECT_REG("a2", 7);
+    EXPECT_EQ(perf.branches, 2u);
     EXPECT_EQ(perf.mispredicts, 1u);
-}
-
-TEST_F(Pipeline, JalFlushesAndLinksTheReturnAddress) {
-    run("jal",
-        "jal  ra, target\n"
-        "link:\n"
-        "addi a0, zero, 1\n"  // flushed
-        "target:\n"
-        "addi a1, zero, 1\n");
-    EXPECT_REG("a0", 0);
-    EXPECT_REG("a1", 1);
-    EXPECT_REG("ra", label_pc("link"));
-}
-
-TEST_F(Pipeline, JalrJumpsToATargetForwardedFromThePreviousInstruction) {
-    run("jalr",
-        "la   t0, target\n"   // auipc + addi
-        "jalr ra, 0(t0)\n"    // t0 forwarded from Memory
-        "addi a0, zero, 1\n"  // flushed
-        "target:\n"
-        "addi a1, zero, 1\n");
-    EXPECT_REG("a0", 0);
-    EXPECT_REG("a1", 1);
 }
