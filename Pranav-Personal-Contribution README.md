@@ -722,12 +722,6 @@ The verification  passed **9/9 forwarding tests** on `pipelined-cpu`, including 
 
 [`verification/tests/forwarding_unit/forwarding_unit.cpp`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/727b0459ed72ca348555fd064efa72713ed4d7e3/verification/tests/forwarding_unit/forwarding_unit.cpp#L124-L133)
 
-<!-- SOURCE-BLOCK:forwarding_test -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/727b0459ed72ca348555fd064efa72713ed4d7e3/verification/tests/forwarding_unit/forwarding_unit.cpp#L124-L133)
-
-<!-- END-SOURCE-BLOCK:forwarding_test -->
-
 
 
 ## Challenges and decisions
@@ -762,31 +756,16 @@ The fault-register implementation is linked at the pinned exception branch:
 
 [`rtl/exception_unit.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/exception_unit.sv#L1-L19)
 
-<!-- SOURCE-BLOCK:exception_unit -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/exception_unit.sv)
-
-<!-- END-SOURCE-BLOCK:exception_unit -->
 
 The signed overflow detector uses the **forwarded operands**, rather than values read earlier in the pipeline that could already be stale. It tests sign changes for addition and subtraction separately:
 
 [`rtl/execute.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/execute.sv#L59-L69)
 
-<!-- SOURCE-BLOCK:execute_overflow -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/execute.sv#L59-L69)
-
-<!-- END-SOURCE-BLOCK:execute_overflow -->
 
 The point where the fault changes the datapath is the instruction-valid bit. Rather than allowing a bad instruction to reach Memory or Writeback, Execute sends it forward as invalid. The existing stage controls then suppress its register and memory writes; `csrr rd, mcause` is supported in the limited `CSRRS`/`rs1=x0` form to expose the saved cause to software.
 
 [`rtl/execute.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/execute.sv#L82-L94)
 
-<!-- SOURCE-BLOCK:execute_exception -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/1328134bc2715d3082e3c18017ed5606d388939d/rtl/execute.sv#L82-L94)
-
-<!-- END-SOURCE-BLOCK:execute_exception -->
 
 ```mermaid
 flowchart LR
@@ -857,23 +836,12 @@ flowchart TB
 
 The diagram follows the dot and wedge arithmetic described in the previously reviewed `gprod2.sv`: four independent signed byte products, a sum for the dot output and a difference for the wedge output. It is a combinational 2D vector product, not a full multivector engine or a separately pipelined GPU. The kernel takes two 16-bit packed inputs; the CPU supplies the low halves of its two 32-bit source registers. [`rtl/gprod2.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/gprod2.sv#L1-L25)
 
-<!-- SOURCE-BLOCK:gprod2 -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/gprod2.sv)
-
-<!-- END-SOURCE-BLOCK:gprod2 -->
-
 For example, `a=(2,3)` and `b=(4,5)` yield `dot=23` and `wedge=-2`, packed into `0xFFFE0017`. Signed extraction is essential; otherwise a negative return would be interpreted as a large positive byte.
 
 On the integrated `matrix-extension`, both operations use the RISC-V `custom-0` opcode `0x0B` with `funct7=0`. `funct3=000` selects `GPROD2` and `funct3=001` selects Ivan's `MATVEC2`; the decoder routes the result through a dedicated writeback choice. The integration decode is linked below to show where my kernel was used, without attributing Ivan's matrix datapath to me:
 
 [`rtl/control_unit.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/rtl/control_unit.sv#L43-L55)
 
-<!-- SOURCE-BLOCK:matrix_decoder -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/rtl/control_unit.sv#L43-L55)
-
-<!-- END-SOURCE-BLOCK:matrix_decoder -->
 
 ### Bivector Component Analysis (BCA)
 
@@ -887,11 +855,6 @@ The high output lane of `GPROD2` supplies one term of the numerator. The accumul
 
 [`rtl/bca_accumulator.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/bca_accumulator.sv#L1-L23)
 
-<!-- SOURCE-BLOCK:bca_accumulator -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/bca_accumulator.sv)
-
-<!-- END-SOURCE-BLOCK:bca_accumulator -->
 
 ```mermaid
 flowchart TB
