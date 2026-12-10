@@ -5,7 +5,7 @@
 | Kobi Uzu | `Uzu-Tech`, `Kobi Uzu` | [statements/kobi_uzu.md](statements/kobi_uzu.md) |
 | Ankit Gupta | `Ankit Gupta`, `ankit` | [statements/ankit_gupta.md](statements/ankit_gupta.md) |
 | Pranav Sharma | `Pranav-Sharma1`, `Pranav Sharma` | [statements/Pranav-Personal-Contribution README.md](statements/Pranav-Personal-Contribution%20README.md) |
-| Ivan Morago | `1moragoivan1-hue`, `Ivan M`, `IvanionTech` | [TODO] |
+| Ivan Morago | `1moragoivan1-hue`, `Ivan M`, `IvanionTech` | [Ivan’s personal statement](statements/IVAN_CONTRIBUTIONS.md) |
 
 Each statement is its member's own work. Kobi committed some statements on behalf of their authors.
 
@@ -53,7 +53,7 @@ evaluation than `main` has. Our other branches were only used to merge work into
 | Branch | What it holds |
 |---|---|
 | `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
-| `post-quantum-extension` | The post-quantum hardware, with the ML-KEM C programs and their tests. |
+| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s ML-KEM work. [Hardware modules](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9fadca2293df7bb518e76e9c8325097facf311d8/rtl) · [ML-KEM exchange program](https://github.com/Uzu-Tech/RISC-V-Team7/blob/9fadca2293df7bb518e76e9c8325097facf311d8/verification/pqc/mlkem/main.c#L47-L57) · [Modular multiplication and Keccak pipeline tests](https://github.com/Uzu-Tech/RISC-V-Team7/blob/9fadca2293df7bb518e76e9c8325097facf311d8/verification/tests/top/pipeline.cpp#L99-L193) · [Standalone tests](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9223b71a032af328ca1a9a2ad71aa269cab03f5e/verification/tests) · [ML-KEM benchmark reports](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9223b71a032af328ca1a9a2ad71aa269cab03f5e/bench) |
 | `extension-geometric-algebra` | `gprod2` and `bca_accumulator`, with their testbench. |
 | `matrix-extension` | `matvec2` and the financial data it was evaluated on. |
 
