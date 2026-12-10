@@ -14,8 +14,9 @@ module execute
     output logic            busy            // A multi-cycle operation needs more cycles
 );
     logic [31:0] pc_plus4, rs1_value, rs2_value, alu_b, alu_out, result;
-    logic [31:0] multiply_out, keccak_out, gprod2_out, matvec2_out, ex_out;
+    logic [31:0] multiply_out, divide_out, keccak_out, gprod2_out, matvec2_out, ex_out;
     logic [15:0] modq_out;
+    logic        is_divide, divide_busy, divide_done, divide_ready, keccak_busy;
     logic        fault;
     logic [31:0] mcause;
 
@@ -51,6 +52,30 @@ module execute
         .result (multiply_out)
     );
 
+    // A divide takes 33 cycles (1 to divide by zero) and holds Execute until it is done. If
+    // Memory is still holding Execute then, divide_ready keeps the result until Execute moves on.
+    assign is_divide   = decoded_data.ex.muldiv_op inside {FUNCT3_DIV, FUNCT3_DIVU,
+                                                           FUNCT3_REM, FUNCT3_REMU};
+    assign divide_busy = decoded_data.valid && decoded_data.ex.muldiv && is_divide
+                         && !divide_done && !divide_ready;
+
+    always_ff @(posedge clk) begin
+        if (rst) divide_ready <= 1'b0;
+        else     divide_ready <= (divide_done || divide_ready) && mem_wait;
+    end
+
+    divide u_divide (
+        .clk    (clk),
+        .rst    (rst),
+        .start  (divide_busy),
+        .funct3 (decoded_data.ex.muldiv_op),
+        .a      (rs1_value),
+        .b      (rs2_value),
+
+        .done   (divide_done),
+        .result (divide_out)
+    );
+
     modq u_modq (
         .a      (rs1_value[15:0]),
         .b      (rs2_value[15:0]),
@@ -68,8 +93,10 @@ module execute
         .write_word (rs2_value),
 
         .read_word  (keccak_out),
-        .stall      (busy)
+        .stall      (keccak_busy)
     );
+
+    assign busy = divide_busy || keccak_busy;
 
     // ----- Geometric algebra / matrix extension (Pranav, Ivan) -----
 
@@ -88,7 +115,7 @@ module execute
     );
 
     always_comb begin
-        if (decoded_data.ex.muldiv)                        ex_out = multiply_out;
+        if (decoded_data.ex.muldiv)                        ex_out = is_divide ? divide_out : multiply_out;
         else if (decoded_data.ex.ga_op == GA_GPROD2)       ex_out = gprod2_out;
         else if (decoded_data.ex.ga_op == GA_MATVEC2)      ex_out = matvec2_out;
         else if (decoded_data.ex.modmulq)                  ex_out = {{16{modq_out[15]}}, modq_out};
@@ -135,7 +162,7 @@ module execute
     end
 
     assign executed_data = '{
-        // Bubbles go on while a permutation runs. A fault skips just this instruction.
+        // Bubbles go on while a divide or permutation runs. A fault skips just this instruction.
         valid:      decoded_data.valid && !busy && !fault,
         pc:         decoded_data.pc,
         result:     result,

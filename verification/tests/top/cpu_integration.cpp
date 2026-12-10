@@ -116,6 +116,33 @@ TEST_F(CpuIntegration, F1LightsRunThroughACompleteSequence) {
     }
 }
 
+// Every RV32M instruction, with the divide corner cases: dividing by zero and signed overflow.
+TEST_F(CpuIntegration, MultipliesAndDividesFollowRv32m) {
+    load_cpu("rv32m");
+    ASSERT_TRUE(run_to_label("hazards"));
+    const std::vector<Register> expected = {
+        {"a0", -49}, {"a1", 0x40000000}, {"a2", 0xffffffff}, {"a3", 0xfffffffe},
+        {"a4", -3}, {"a5", -1}, {"a6", -3}, {"a7", 1},
+        {"s0", 0x7ffffffc}, {"s1", 1}, {"s2", 1}, {"s3", 1},
+        {"s4", -1}, {"s5", 0xffffffff}, {"s6", -7}, {"s7", 7},
+        {"s8", 0x80000000}, {"s9", 0}, {"s10", 0}, {"s11", 0x80000000},
+    };
+    EXPECT_REGS(expected);
+}
+
+// A divide holds Execute for many cycles. Its operands and result still forward, and it
+// still finishes correctly when a cache miss holds the pipeline at the same time.
+TEST_F(CpuIntegration, DividesForwardAndWaitForMemory) {
+    load_cpu("rv32m");
+    run_until_halt();
+    const std::vector<Register> expected = {
+        {"a0", 14}, {"a1", 15}, {"a2", 2}, {"a3", 1},
+        {"a4", 142}, {"a5", 142}, {"a7", 6},
+        {"s0", 0xffffffff}, {"s1", 1},
+    };
+    EXPECT_REGS(expected);
+}
+
 TEST_F(CpuIntegration, RecursiveFibonacciRestoresTheStack) {
     load_cpu("fibonacci");
     run_until_halt();

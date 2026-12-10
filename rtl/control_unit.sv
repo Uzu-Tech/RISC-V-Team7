@@ -61,10 +61,9 @@ module control_unit
                             ex.illegal = 1'b1;
                         end
                     end
-                    FUNCT7_MULDIV: begin // RV32M: only the multiplies (funct3[2] = 0) exist
-                        ex.muldiv    = !instr.funct3[2];
-                        wb.reg_write = !instr.funct3[2];
-                        ex.illegal   = instr.funct3[2];
+                    FUNCT7_MULDIV: begin // RV32M: multiply, divide and remainder
+                        ex.muldiv    = 1'b1;
+                        wb.reg_write = 1'b1;
                     end
                     default: ex.illegal = 1'b1;
                 endcase

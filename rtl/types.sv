@@ -77,7 +77,7 @@ package types;
     localparam logic [6:0] FUNCT7_ALT    = 7'b0100000;  // sub, sra
     localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;  // RV32M
 
-    // funct3 for RV32M. Only the multiplies are implemented.
+    // funct3 for RV32M. funct3[2] is 1 for the divides and remainders.
     typedef enum logic [2:0] {
         FUNCT3_MUL, FUNCT3_MULH, FUNCT3_MULHSU, FUNCT3_MULHU,
         FUNCT3_DIV, FUNCT3_DIVU, FUNCT3_REM, FUNCT3_REMU
@@ -186,7 +186,7 @@ package types;
         pc_src_t     pc_src;        // Sequential, branch, or jump.
         branch_t     branch_type;   // Branch comparison (funct3).
         // Post-quantum extension
-        logic           muldiv;     // RV32M multiply: the result comes from the multiplier.
+        logic           muldiv;     // RV32M: the result comes from the multiplier or divider.
         funct3_muldiv_t muldiv_op;
         logic           modmulq;    // The result comes from the modular multiplier.
         keccak_op_t     keccak_op;  // Keccak state operation (KECCAK_IDLE for none).
