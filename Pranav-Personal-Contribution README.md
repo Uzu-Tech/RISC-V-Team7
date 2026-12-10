@@ -59,7 +59,9 @@ Memory operations introduced separate questions of address calculation, access s
 The byte/halfword memory datapath itself was developed by my teammate Ankit; which I integrated into my control logic and execution.
 
 The key design decision was to keep the modules consistent. `control_unit.sv` selects **what** to do, `sign_extend.sv` builds the correctly sized operand or branch offset, and `alu.sv` performs the selected calculation. If any one of those disagrees with the instruction encoding, the result can look plausible while still being wrong.
-[Initial Control-ALU-Extension Commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/662dba80e4d67275b76e0c1001d11d985ab03e16) [ALU and Shift Work](https://github.com/Uzu-Tech/RISC-V-Team7/commit/d310be007a4bb7ef9db251c59fe6926ee43ce9c1)
+
+[Initial Control-ALU-Extension Commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/662dba80e4d67275b76e0c1001d11d985ab03e16) 
+[ALU and Shift Work](https://github.com/Uzu-Tech/RISC-V-Team7/commit/d310be007a4bb7ef9db251c59fe6926ee43ce9c1)
 
 ## Stage 3: Further Stretch goal to 37 RV32I instructions
 
