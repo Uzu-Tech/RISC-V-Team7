@@ -210,7 +210,7 @@ The following decoder blocks are unchanged extracts from the saved `test-single-
 The full decoder is below. It also shows the load/store cases, register and immediate operations, writeback selection and all four upper-immediate/jump cases, rather than just the branches.
 
 <details>
-<summary><strong>Complete control_unit.sv from my saved <code>test-single-cycle</code> branch snapshot (expand)</strong></summary>
+<summary><strong>Complete control_unit.sv from  <code>test-single-cycle</code> branch (expand)</strong></summary>
 
 ```systemverilog
 module control_unit (
