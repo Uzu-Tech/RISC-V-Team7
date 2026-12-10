@@ -21,7 +21,6 @@ module control_unit
                 keccak_op:   KECCAK_IDLE,
                 ga_op:       GA_NONE,
                 illegal:     1'b0,
-                check_overflow: 1'b0,
                 read_mcause: 1'b0};
 
         mem = '{write:       1'b0,
@@ -40,9 +39,8 @@ module control_unit
                      !(instr.funct7 inside {FUNCT7_BASE, FUNCT7_ALT}))) begin
                     ex.illegal = 1'b1;
                 end else begin
-                    wb.reg_write      = 1'b1;
-                    ex.alu_src        = 1'b1;
-                    ex.check_overflow = instr.funct3 == FUNCT3_ADD_SUB;
+                    wb.reg_write = 1'b1;
+                    ex.alu_src   = 1'b1;
                     // funct7b5 only selects SRAI here; there is no SUBI.
                     ex.alu_ctrl = alu_ctrl_t'({instr.funct7[5] && instr.funct3 == FUNCT3_SRL_SRA,
                                                instr.funct3});
@@ -52,15 +50,13 @@ module control_unit
             OPCODE_OP: begin // R-type: funct7 picks the instruction group
                 case (instr.funct7)
                     FUNCT7_BASE: begin // RV32I
-                        wb.reg_write      = 1'b1;
-                        ex.alu_ctrl       = alu_ctrl_t'({1'b0, instr.funct3});
-                        ex.check_overflow = instr.funct3 == FUNCT3_ADD_SUB;
+                        wb.reg_write = 1'b1;
+                        ex.alu_ctrl  = alu_ctrl_t'({1'b0, instr.funct3});
                     end
                     FUNCT7_ALT: begin // SUB and SRA only
                         if (instr.funct3 inside {FUNCT3_ADD_SUB, FUNCT3_SRL_SRA}) begin
-                            wb.reg_write      = 1'b1;
-                            ex.alu_ctrl       = alu_ctrl_t'({1'b1, instr.funct3});
-                            ex.check_overflow = instr.funct3 == FUNCT3_ADD_SUB;
+                            wb.reg_write = 1'b1;
+                            ex.alu_ctrl  = alu_ctrl_t'({1'b1, instr.funct3});
                         end else begin
                             ex.illegal = 1'b1;
                         end

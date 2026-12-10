@@ -194,7 +194,6 @@ package types;
         ga_op_t         ga_op;      // The result comes from gprod2 or matvec2.
         // Exception handling
         logic           illegal;        // Not a supported encoding: skipped, mcause = 2.
-        logic           check_overflow; // ADD, ADDI or SUB: skipped on signed overflow, mcause = 24.
         logic           read_mcause;    // csrr rd, mcause.
     } ex_ctrl_t;
 
