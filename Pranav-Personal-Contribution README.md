@@ -9,7 +9,7 @@ I first built the instruction-control and immediate-generation side of the small
 
 Once the instruction set was working, I moved to pipeline forwarding, the custom geometric algebra extension and exception detection.
 
-The order below follows the above: 
+The below follows the order of implementation. I have catgeorised each section into my responsibillities, approach, implementation, testing and challenges faced, and an extra AI assistance declaration where appropriate.  
 
 ## Contents
 
@@ -59,7 +59,7 @@ Memory operations introduced separate questions of address calculation, access s
 The byte/halfword memory datapath itself was developed by my teammate Ankit; which I integrated into my control logic and execution.
 
 The key design decision was to keep the modules consistent. `control_unit.sv` selects **what** to do, `sign_extend.sv` builds the correctly sized operand or branch offset, and `alu.sv` performs the selected calculation. If any one of those disagrees with the instruction encoding, the result can look plausible while still being wrong.
-
+[Initial Control-ALU-Extension Commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/662dba80e4d67275b76e0c1001d11d985ab03e16) [ALU and Shift Work](https://github.com/Uzu-Tech/RISC-V-Team7/commit/d310be007a4bb7ef9db251c59fe6926ee43ce9c1)
 
 ## Stage 3: Further Stretch goal to 37 RV32I instructions
 
@@ -547,6 +547,8 @@ endmodule
 
 The decoder and ALU share named operation values in `types.sv`, rather than relying on unrelated hard-coded numbers. These names cover ALU functions, opcodes, instruction functions, immediate formats, PC selection and writeback sources. One subtle integration risk was updating one enum without updating the corresponding module.
 
+ADD MORE HERE
+
 <details>
 <summary><strong>Complete types.sv from my saved <code>test-single-cycle</code> branch snapshot (expand)</strong></summary>
 
@@ -675,7 +677,7 @@ I used generative AI tools at the beginning in helping set up my workflow for th
 
 Moving to a five-stage pipeline introduces read-after-write hazards: a consumer in Execute can require a value that has not reached the register file. 
 
-I designed and tested the forwarding unit on `exception-handling`, submitted through [PR #17](https://github.com/Uzu-Tech/RISC-V-Team7/pull/17). 
+I designed and tested the forwarding unit on `exception-handling`, submitted through [PR #17](https://github.com/Uzu-Tech/RISC-V-Team7/pull/17) which eventually was merged into `pipelined-cpu` 
 
 
 
@@ -683,13 +685,8 @@ I designed and tested the forwarding unit on `exception-handling`, submitted thr
 
 Each Execute operand has its own selection: `00` uses the saved ID/EX value, `10` selects EX/MEM and `01` selects MEM/WB. A newer EX/MEM match always wins over an older MEM/WB producer. If the newer producer is an unready load, the correct answer is to **stall**, not to bypass a stale older value.
 
-[`rtl/forwarding_unit.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/6e8a065da5df36cc00088eb936ff26dd10ee119c/rtl/forwarding_unit.sv#L23-L74)
+[`rtl/forwarding_unit.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/6e8a065da5df36cc00088eb936ff26dd10ee119c/rtl/forwarding_unit.sv)
 
-<!-- SOURCE-BLOCK:forwarding -->
-
-[Source at recorded commit](https://github.com/Uzu-Tech/RISC-V-Team7/blob/6e8a065da5df36cc00088eb936ff26dd10ee119c/rtl/forwarding_unit.sv)
-
-<!-- END-SOURCE-BLOCK:forwarding -->
 
 ```mermaid
 flowchart TB
@@ -711,7 +708,7 @@ The hazard unit freezes Fetch and Decode and inserts a bubble for an immediate l
 
 These integration and stall components are team work, not all changes from my forwarding branch. [Integrated `execute.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/727b0459ed72ca348555fd064efa72713ed4d7e3/rtl/execute.sv) · [Hazard controller](https://github.com/Uzu-Tech/RISC-V-Team7/blob/727b0459ed72ca348555fd064efa72713ed4d7e3/rtl/hazard_unit.sv).
 
-The forwarding source and its later pipeline integration are linked at fixed commits. The `pranav-forwarding` selector and the separate stall controller were developed by different contributors.
+The forwarding source and its later pipeline integration are linked together on `pipelined-cpu`.
 
 ## Testing framework
 
@@ -926,7 +923,13 @@ Given two packed daily-return vectors, `GPROD2` can avoid constructing a special
 
 # 5. Evaluation and outstanding work
 
-Overall, I really enjoyed this project and learnt a lot from XXXX
+Overall, I really enjoyed this project and learnt a lot! The core part of my contribution was taking the reduced Lab 4 processor towards the 37-instruction RV32I stretch goal. The challenge was less about implementing individual operations than ensuring the control signals, immediate formats and datapath remained consistent as the instruction set expanded. Pipelining introduced another layer of complexity, particularly when the correct operand depended on which instruction had most recently written a register and whether that result was available. Developing independent tests alongside the RTL was important here, as it allowed me to isolate problems which might otherwise have been difficult to identify through CPU-level testing alone.
+
+The geometric algebra extension was the part of the project I found most interesting to pursue beyond the specification. Rather than adding another conventional arithmetic operation, I wanted to investigate whether a different mathematical representation could justify a specialised instruction. It also gave me the opportunity to explore an idea from the research literature and implement it as a custom hardware operation, with a concrete application to multivariate financial time series. The comparison with matrix arithmetic was also a useful reminder that a specialised instruction is only worthwhile if its benefits survive the overheads of using it.
+There are several things I would take further with more time. I would benchmark the geometric algebra and matrix approaches using complete programs on equivalent inputs, including the cost of packing data and moving it through memory, rather than comparing the arithmetic kernels in isolation. I would also extend the pipeline verification to more complex interactions between hazards, branches and exceptions, and investigate full trap-vector handling. These are natural next steps because the individual modules are only as useful as their behaviour when integrated into the processor.
+
+What I value most about this project is how far it developed from its starting point. In Lab 4, I could trace the behaviour of the entire reduced processor through two instructions. By the end, I was working on instruction-set extensions, pipeline dependencies, custom mathematical hardware and fault handling, all within the same architecture. The project made the connection between instruction-set design and hardware implementation much more tangible. An instruction is not just an operation written in assembly; it is a set of decisions about data, control and state that the hardware has to make correctly, every time. 
+Being able to design it, test and come together as a team to see it all work was a very rewarding feeling!
 
 # 6. Research references
 
