@@ -16,6 +16,8 @@
 #   make bench-bp                            run every benchmark on every branch predictor and save a
 #                                            side-by-side comparison to bench/bp_results.md
 #   make bench-bp BPS="not_taken gshare"     ... only on these predictors
+#   make bench-opt                           add each optimisation (cache, write-back, gshare) in turn
+#                                            on slow memory and save the CPI table to bench/opt_results.md
 #
 # Branch predictor (rtl/branch_predictor.sv): add BP=<name> to test, bench, f1 or pdf, e.g.
 #   make bench BP=not_taken                  (names: BP_KINDS in CMakeLists.txt; default not_taken)
@@ -46,6 +48,7 @@ CPU_PARAMS ?=
 # Benchmarks
 BENCH_RESULTS    ?= bench/results.md
 BENCH_BP_RESULTS ?= bench/bp_results.md
+BENCH_OPT_RESULTS ?= bench/opt_results.md
 
 # Vbuddy programs
 F1_HZ      ?= 830
@@ -54,7 +57,7 @@ DIST_FILE   = tb/reference/$(DIST).mem
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all configure test verify check bench bench-bp vbuddy f1 pdf vbuddy-cfg deps clean
+.PHONY: all configure test verify check bench bench-bp bench-opt vbuddy f1 pdf vbuddy-cfg deps clean
 
 all: test
 
@@ -83,6 +86,10 @@ bench: configure
 bench-bp: configure
 	+cmake --build "$(BUILD)" --target bench_bp
 	"$(BUILD)/bench_bp" "$(BENCH_BP_RESULTS)"
+
+bench-opt: configure
+	+cmake --build "$(BUILD)" --target bench_opt
+	"$(BUILD)/bench_opt" "$(BENCH_OPT_RESULTS)"
 
 vbuddy: configure
 	+cmake --build "$(BUILD)" --target vbuddy_cpu

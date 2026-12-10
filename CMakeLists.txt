@@ -197,6 +197,33 @@ endforeach()
 add_bench(bench_bp "${bp_includes}#define BENCH_COMPARE 1\n#define BENCH_MODELS(X)${bp_entries}\n")
 target_link_libraries(bench_bp PRIVATE bp_models)
 
+# `make bench-opt`: one CPU per optimisation, each adding one to the step before, on slow memory
+# (Ankit's cache benchmark latencies) so the cache's effect shows. Each step: label|predictor|params.
+set(OPT_MEMORY "-GL1_READ_CYCLES=4 -GMEMORY_READ_CYCLES=200")
+set(OPT_STEPS
+    "No cache, not-taken|not_taken|-GENABLE_DATA_CACHE=0"
+    "+ L1 cache, write-through|not_taken|-GENABLE_DATA_CACHE=1"
+    "+ write-back|not_taken|-GWRITE_BACK=1"
+    "+ gshare predictor|gshare|-GWRITE_BACK=1")
+add_library(opt_models STATIC)
+target_link_libraries(opt_models PUBLIC sim_support Threads::Threads)
+set(opt_includes "")
+set(opt_entries "")
+set(opt_step 0)
+foreach(entry IN LISTS OPT_STEPS)
+    string(REPLACE "|" ";" fields "${entry}")
+    list(GET fields 0 label)
+    list(GET fields 1 bp)
+    list(GET fields 2 params)
+    separate_arguments(params UNIX_COMMAND "${params} ${OPT_MEMORY}")
+    verilate_rtl(opt_models top "Vopt_${opt_step}" "-GBP_TYPE=\"${bp}\"" ${params})
+    string(APPEND opt_includes "#include \"Vopt_${opt_step}.h\"\n#include \"Vopt_${opt_step}___024root.h\"\n")
+    string(APPEND opt_entries " X(Vopt_${opt_step}, \"${label}\")")
+    math(EXPR opt_step "${opt_step} + 1")
+endforeach()
+add_bench(bench_opt "${opt_includes}#define BENCH_STEPS 1\n#define BENCH_MODELS(X)${opt_entries}\n")
+target_link_libraries(bench_opt PRIVATE opt_models)
+
 # GoogleTest testbenches: verification/tests/<module>/*.cpp -> <module>_test, with <module> as the
 # verilated top. Each gtest case is its own ctest entry, e.g. "top.CpuIntegration.F1Lights...".
 if(BUILD_TESTING)
