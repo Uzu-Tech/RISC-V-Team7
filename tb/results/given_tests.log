@@ -1,0 +1,18 @@
+# make verify: tb/doit.sh on the given tests (tb/asm)
+[==========] Running 5 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 5 tests from CpuTestbench
+[ RUN      ] CpuTestbench.TestAddiBne
+[       OK ] CpuTestbench.TestAddiBne (273 ms)
+[ RUN      ] CpuTestbench.TestLiAdd
+[       OK ] CpuTestbench.TestLiAdd (127 ms)
+[ RUN      ] CpuTestbench.TestLbuSb
+[       OK ] CpuTestbench.TestLbuSb (128 ms)
+[ RUN      ] CpuTestbench.TestJalRet
+[       OK ] CpuTestbench.TestJalRet (119 ms)
+[ RUN      ] CpuTestbench.TestPdf
+[       OK ] CpuTestbench.TestPdf (11728 ms)
+[----------] 5 tests from CpuTestbench (12378 ms total)
+[----------] Global test environment tear-down
+[==========] 5 tests from 1 test suite ran. (12378 ms total)
+[  PASSED  ] 5 tests.

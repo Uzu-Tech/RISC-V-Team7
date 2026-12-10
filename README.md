@@ -1,57 +1,195 @@
-# Branch prediction
+# RISC-V RV32I Processor: Team 7
 
-This branch adds branch prediction to the 5-stage pipelined CPU. The predictor is chosen when the
-CPU is built, and the default is `not_taken`. Fetch predicts the next PC every cycle, so a
-correctly predicted branch costs no cycles. A wrong prediction is caught in Execute, which flushes
-the two wrong-path instructions and redirects Fetch.
+| Member | Commits as | Personal statement |
+|---|---|---|
+| Kobi Uzu | `Uzu-Tech`, `Kobi Uzu` | [statements/kobi_uzu.md](statements/kobi_uzu.md) |
+| Ankit Gupta | `Ankit Gupta`, `ankit` | [TODO] |
+| Pranav Sharma | `Pranav-Sharma1`, `Pranav Sharma` | [statements/Pranav-Personal-Contribution README.md](statements/Pranav-Personal-Contribution%20README.md) |
+| Ivan Morago | `1moragoivan1-hue`, `Ivan M`, `IvanionTech` | [TODO] |
 
-## Running it
+Kobi committed every personal statement in `statements/` because each member sent theirs to him.
+Each statement is still its member's own work, even though Kobi is the commit author.
+
+## What we achieved
+
+We built a pipelined RV32I processor with hazard handling and a set-associative data cache. It is
+fully verified, and it has several extensions. All of it is on `main`. Some branches give more
+detail than `main`, especially the extension branches. Each of these keeps its own tests,
+programs and evaluation: see [Where to find our work](#where-to-find-our-work).
+
+- **Single-cycle RV32I CPU** (branch `single-cycle-CPU`). Passes the given tests.
+- **5-stage pipelined CPU** with forwarding, load-use stalls and branch flushes. Passes the given
+  tests, our F1 program and the reference pdf program.
+- **The full RV32I base instruction set,** except `FENCE`, `ECALL` and `EBREAK`, **and the full M
+  extension** (multiply, divide and remainder).
+- **Data cache:** a 4 KiB, 2-way set-associative L1 cache with LRU replacement. It is
+  write-through by default. Write-back, L2 and L3 levels and a store queue are build options.
+- **Branch prediction:** you choose the predictor at build time from not-taken,
+  backward-taken/forward-not-taken, bimodal and gshare. Every predictor has a return address stack.
+- **Exception handling:** an illegal instruction is skipped and its cause is recorded in `mcause`,
+  which `csrr rd, mcause` reads.
+- **Post-quantum extension:** the M extension above, a modular multiplier for ML-KEM (`modmulq`) and
+  Keccak state instructions. A divide takes 33 cycles and holds the pipeline until it finishes.
+- **Geometric algebra and matrix extension:** `gprod2` (2D geometric product) and `matvec2`
+  (2×2 matrix times vector).
+
+[`rtl/README.md`](rtl/README.md) describes every module, gives the extension encodings and says who
+wrote each module.
+
+## Where to find our work
+
+`main` holds the final CPU with every extension. The branches below hold each earlier version of
+the CPU. They also hold each extension as its author built it, with more tests, programs and
+evaluation than `main` has. Our other branches were only used to merge work into `main`.
+
+| Branch | What it holds |
+|---|---|
+| `single-cycle-CPU` | The single-cycle CPU, with unit tests for the ALU, branch unit, control unit and data memory. |
+| `pipelined-cpu` | The first pipelined CPU, before the pipeline was restructured, with unit tests for the forwarding and hazard units. |
+| `pipeline_cache` | The data cache, with Ankit's cache benchmarks. |
+| `branch-prediction` | Branch prediction and the restructured pipeline: stage structs and one generic pipeline register. `main` was built from it, and its README explains each predictor. |
+
+**Extensions**
+
+| Branch | What it holds |
+|---|---|
+| `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
+| `post-quantum-extension` | The post-quantum hardware, with the ML-KEM C programs and their tests. |
+| `extension-geometric-algebra` | `gprod2` and `bca_accumulator`, with their testbench. |
+| `matrix-extension` | `matvec2` and the financial data it was evaluated on. |
+
+On `main`, `gprod2` and `matvec2` use the custom-2 opcode. On `matrix-extension` they used
+custom-0, which `modmulq` also needs.
+
+## Building and running
+
+You need CMake, Verilator 5, GoogleTest and a RISC-V GCC toolchain. `make deps` installs them with
+apt-get or Homebrew.
 
 ```sh
-make test BP=gshare                  # build and test the CPU with a chosen predictor
-make f1 BP=gshare                    # BP= works with any make command
-make bench-bp                        # compare every predictor, writes bench/bp_results.md
-make bench-bp BPS="bimodal gshare"   # ... only these predictors
+make deps                  # install the dependencies, once
+make                       # build the CPU and run our tests
+make verify                # run the given tests with the given tb/doit.sh
+make f1                    # run our F1 program on the Vbuddy (F1_HZ= sets the clock rate)
+make pdf DIST=gaussian     # run the reference pdf program on the Vbuddy (gaussian, noisy or triangle)
+make bench                 # benchmark the CPU: CPI, stalls and branch accuracy
+make bench-bp              # compare the branch predictors
+make bench-opt             # CPI after each optimisation, on slow memory
 ```
 
-`BP` is one of `not_taken`, `btfn`, `bimodal` or `gshare`. `make verify` runs the given
-`tb/doit.sh`, which always builds the default, `not_taken`.
+`BP=<predictor>` chooses the branch predictor for any command: `not_taken` (the default), `btfn`,
+`bimodal` or `gshare`. `make verify` always uses `not_taken`, because `tb/doit.sh` builds the CPU
+itself. `CPU_PARAMS="-G<param>=<value> ..."` sets other `top.sv` parameters, such as the cache
+options. For the Vbuddy commands, copy `vbuddy.cfg.example` to `vbuddy.cfg` and put your serial port
+on its first line.
 
-## Predictors
+## Verification
 
-| Predictor | How it predicts a branch |
+| Test | Result |
 |---|---|
-| `not_taken` | Never taken. The baseline. |
-| `btfn` | Taken if it jumps backwards (a loop), not taken if forwards. |
-| `bimodal` | A 2-bit counter per branch, in a 256-entry table indexed by PC. |
-| `gshare` | 256 2-bit counters indexed by PC XOR the last 8 branch outcomes. |
+| Given tests (`tb/asm`, `make verify`) | 5 of 5 pass on `main`, `single-cycle-CPU` and `pipelined-cpu`: [`tb/results/given_tests.log`](tb/results/given_tests.log) |
+| Our tests (`verification/tests/top`, `make`) | 13 of 13 pass: [`tb/results/our_tests.log`](tb/results/our_tests.log) |
+| F1 program on the Vbuddy | [TODO: video in `tb/`] |
+| Reference pdf program on the Vbuddy | [TODO: screenshot of the plot in `tb/`] |
 
-With every predictor:
-- **JAL** always jumps: its target is known from the instruction.
-- **Calls and returns** use a 16-entry return address stack. A call pushes its return address, and
-  a return predicts the address on top.
+Our tests run whole programs on the CPU:
+- **Integration tests:** stores and loads, branches, jumps and recursion. They check the registers
+  after each program.
+- **M extension:** every multiply and divide, including dividing by zero and signed overflow.
+  Divides also run back to back, next to loads, and during a cache miss.
+- **F1:** the lights come on in order, each one the same number of cycles after the last, then go
+  off.
+- **pdf:** for each of the three distributions, every bin the display loop shows matches the same
+  count done in C++.
 
-## Results
+## Performance
 
-Averages over the `bubble_sort`, `box_blur`, `branch_patterns` and `fibonacci` benchmarks. The
-full tables are in [`bench/bp_results.md`](bench/bp_results.md).
+`make bench-opt` adds each optimisation in turn on slow memory, where an L1 lookup takes 4 cycles
+and main memory takes 200 cycles per word. The table gives the average cycles per instruction (CPI)
+over four benchmark programs:
 
-| Metric | `not_taken` | `btfn` | `bimodal` | `gshare` |
+| | No cache, not-taken | + L1 cache, write-through | + write-back | + gshare predictor |
 |---|--:|--:|--:|--:|
-| Branch accuracy (higher is better) | 51.3% | 73.0% | 81.1% | **90.5%** |
-| Mispredicts per 1000 instructions | 76.51 | 49.41 | 33.64 | **13.25** |
+| Average CPI | 97.07 | 28.67 | 4.31 | 4.18 |
+| Speedup | 1.0x | 3.4x | 22.5x | 23.2x |
+
+Branch predictors on the same four programs, with 1-cycle memory:
+
+| | `not_taken` | `btfn` | `bimodal` | `gshare` |
+|---|--:|--:|--:|--:|
+| Branch accuracy | 51.3% | 73.0% | 81.1% | **90.5%** |
 | CPI lost to mispredicts | 0.153 | 0.099 | 0.067 | **0.027** |
 
-The F1 and pdf programs are also run with each predictor, but only to check that they still give
-the right result.
+The full tables are in [`bench/opt_results.md`](bench/opt_results.md),
+[`bench/bp_results.md`](bench/bp_results.md) and [`bench/results.md`](bench/results.md).
 
-## Files
+## Team contributions
 
-| File | Purpose |
-|---|---|
-| [`rtl/branch_predictor.sv`](rtl/branch_predictor.sv) | Chooses the predictor by name (`BP_TYPE`) and picks the predicted PC. |
-| [`rtl/branch_decoder.sv`](rtl/branch_decoder.sv) | Finds branches, JALs, calls and returns in Fetch, and their targets. |
-| [`rtl/bp_*.sv`](rtl/) | One file per predictor, all with the same ports. |
-| [`rtl/stack.sv`](rtl/stack.sv) | The return address stack. |
-| [`rtl/branch_unit.sv`](rtl/branch_unit.sv) | Checks the prediction in Execute and sends the outcome back to train the predictor. |
-| [`bench/`](bench/) | The benchmark runner, its programs and results. |
+**Principal** means that member did most of the work on that part. **Helped** means they
+contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each module.
+
+| Part | Kobi | Ankit | Pranav | Ivan |
+|---|:-:|:-:|:-:|:-:|
+| F1 program (`tb/f1/f1.S`) | | | | Principal |
+| ALU | Principal | | | |
+| Register file | Principal | Helped | | |
+| Control unit, sign extension | Helped | | Principal | |
+| Full RV32I instruction set | | | Principal | |
+| Instruction memory | | Helped | Principal | |
+| Data memory, load/store unit | | Principal | | |
+| Program counter | | | | Principal |
+| Single-cycle CPU integration | Principal | | | Principal |
+| Pipeline registers and stage split | Helped | Principal | | |
+| Forwarding unit | Helped | Principal | Principal | |
+| Hazard unit | Principal | | | |
+| Pipeline restructure (stage structs, `pipe_reg`) | Principal | | | |
+| Data cache | | Principal | | |
+| Branch prediction | Principal | | | |
+| Exception handling | | | Principal | |
+| Post-quantum extension, M extension | | | | Principal |
+| Geometric algebra extension (`gprod2`, `bca_accumulator`) | | | Principal | |
+| Matrix extension (`matvec2`) | | | | Principal |
+| Merging the extensions into `main` | Principal | | | |
+| Test framework, CMake and Make | Principal | Helped | Helped | Helped |
+| Integration test programs | Helped | | | Principal |
+| F1 and pdf tests | Principal | | | |
+| Vbuddy runner | Principal | | | Helped |
+| Benchmarks | Principal | Helped | | |
+
+## AI usage declaration
+
+Each member declares their own use of AI below. Our personal statements give more detail.
+
+**Kobi:** I used an AI coding assistant for:
+- learning new concepts, such as how branch predictors work, and SystemVerilog patterns;
+- boilerplate in the test framework, and the CMake and Make build;
+- reviewing my own drafts;
+- porting the extension branches onto the restructured pipeline in `main`;
+- drafting documentation and benchmark tables.
+
+I reviewed and understood everything it produced, and I made the design decisions myself.
+
+**Pranav:** I used generative AI for:
+- getting a working CMake setup on macOS, when my CMake files kept failing;
+- researching the geometric product formulation;
+- brainstorming tests for my SystemVerilog.
+
+I verified its output, and I implemented the extension in code myself.
+
+**Ankit:** [TODO]
+
+**Ivan:** [TODO]
+
+## Repository layout
+
+```text
+rtl/            the CPU (top.sv is the top module), with rtl/README.md
+tb/             the given tests (asm/, tests/, doit.sh) and reference program, our F1 program (f1/)
+                and the test results (results/)
+verification/   our tests (tests/top/) and their programs
+bench/          the benchmark runner, its programs and results
+include/        C++ simulation helpers shared by the tests, benchmarks and Vbuddy runner
+vbuddy/         the Vbuddy library and runner (make f1, make pdf)
+statements/     personal statements
+TeamProject.md  the project brief
+```
