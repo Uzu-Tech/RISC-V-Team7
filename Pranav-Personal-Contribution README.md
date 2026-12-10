@@ -1,7 +1,4 @@
-# Individual Technical Contributions | RISC-V Team 7
-
-**Electrical & Information Engineering, Imperial College London**  
-**SystemVerilog | RV32I instruction-set extension | Pipeline forwarding | Geometric algebra | Exceptions**
+# Individual Technical Contributions - Pranav Sharma | RISC-V Team 7
 
 I took responsibillity for the core section of the control unit, ALU and sign extension. Having built this in Lab 4 for reduced (2 instructions) I first implemented them for RISC V Instruction Set and then took on the further stretch goal of supporting all RV32I instructions.
 I also further contributed to the forwarding unit in hazard handling as well as exception handling as an extension feature.
