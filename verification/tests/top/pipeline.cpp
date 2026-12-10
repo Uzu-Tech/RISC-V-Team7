@@ -76,6 +76,122 @@ TEST_F(Pipeline, LoadWithOneInstructionGapDoesNotStall) {
     EXPECT_EQ(perf.stalls, 0u);
 }
 
+TEST_F(Pipeline, MultiplyStallsForALoadAndForwardsTheProduct) {
+    const auto perf = run("multiply_forwarding", R"(
+        li t0, -1
+        sw t0, 0x100(zero)
+        li t1, 2
+        lw t2, 0x100(zero)
+        .insn r 0x33, 3, 1, a0, t2, t1   # mulhu
+        .insn r 0x33, 0, 1, a1, t2, t1   # mul
+        add a2, a0, a1
+        .insn r 0x33, 1, 1, a3, t2, t0   # mulh
+        .insn r 0x33, 2, 1, a4, t2, t0   # mulhsu
+    )");
+    EXPECT_REG("a0", 1);
+    EXPECT_REG("a1", 0xfffffffeu);
+    EXPECT_REG("a2", 0xffffffffu);
+    EXPECT_REG("a3", 0);
+    EXPECT_REG("a4", 0xffffffffu);
+    EXPECT_EQ(perf.stalls, 1u);
+}
+
+TEST_F(Pipeline, ModmulqForwardsBothInputsAndItsSignedResult) {
+    const auto perf = run("modmulq_forwarding", R"(
+        li t0, 0x123402f6
+        li t1, 2
+        .insn r 0x0b, 0, 0, a0, t0, t1
+        addi a1, a0, 1
+    )");
+    EXPECT_REG("a0", 0xFFFFFF7Fu);  // MODMULQ(758, 2) = -129
+    EXPECT_REG("a1", 0xFFFFFF80u);
+    EXPECT_EQ(perf.stalls, 0u);
+}
+
+TEST_F(Pipeline, ModmulqStallsForLoadsToEitherInput) {
+    const auto perf = run("modmulq_load_use", R"(
+        li t0, -758
+        li t1, 2
+        sw t1, 0x100(zero)
+        lw t2, 0x100(zero)
+        .insn r 0x0b, 0, 0, a0, t0, t2
+        lw t3, 0x100(zero)
+        .insn r 0x0b, 0, 0, a1, t3, t0
+    )");
+    EXPECT_REG("a0", 129);
+    EXPECT_REG("a1", 129);
+    EXPECT_EQ(perf.stalls, 2u);
+}
+
+TEST_F(Pipeline, ModmulqOnlyWritesForSupportedInstructionsOnTheRightPath) {
+    run("modmulq_decode", R"(
+        li t0, -758
+        li t1, 2
+        li a0, 55
+        li a1, 56
+        .insn r 0x0b, 1, 0, a0, t0, t1
+        .insn r 0x0b, 0, 1, a1, t0, t1
+        beq zero, zero, target
+        .insn r 0x0b, 0, 0, a2, t0, t1
+    target:
+    )");
+    EXPECT_REG("a0", 55);
+    EXPECT_REG("a1", 56);
+    EXPECT_REG("a2", 0);
+}
+
+TEST_F(Pipeline, KeccakWriteStallsForALoadAndReadForwardsItsResult) {
+    const auto perf = run("keccak_forwarding", R"(
+        li t0, 49
+        li t1, 0x87654321
+        sw t1, 0x100(zero)
+        lw t2, 0x100(zero)
+        .insn r 0x2b, 0, 0, zero, t0, t2
+        addi t3, t0, 0
+        .insn r 0x2b, 1, 0, a0, t3, zero
+        addi a1, a0, 1
+    )");
+    EXPECT_REG("a0", 0x87654321u);
+    EXPECT_REG("a1", 0x87654322u);
+    EXPECT_EQ(perf.stalls, 1u);
+}
+
+TEST_F(Pipeline, WrongPathKeccakInstructionsCannotChangeTheState) {
+    run("keccak_flush", R"(
+        li t0, 1
+        beq zero, zero, target
+        .insn r 0x2b, 2, 0, zero, zero, zero
+        .insn r 0x2b, 0, 0, zero, t0, t0
+    target:
+        .insn r 0x2b, 1, 0, a0, zero, zero
+        .insn r 0x2b, 1, 0, a1, t0, zero
+        .insn r 0x2b, 2, 0, zero, zero, zero
+        .insn r 0x2b, 1, 0, a2, zero, zero
+    )");
+    EXPECT_REG("a0", 0);
+    EXPECT_REG("a1", 0);
+    EXPECT_REG("a2", 1);
+}
+
+TEST_F(Pipeline, KeccakAbsorbsAForwardedLoadAndRetiresOnePermutation) {
+    const auto perf = run("keccak_permute", R"(
+        li t0, 1
+        sw t0, 0x100(zero)
+        lw t1, 0x100(zero)
+        .insn r 0x2b, 3, 0, zero, zero, t1   # KXOR word 0
+        .insn r 0x2b, 1, 0, a0, zero, zero
+        .insn r 0x2b, 4, 0, zero, zero, zero # KCLEAR
+        .insn r 0x2b, 5, 0, zero, zero, zero # KPERM
+        .insn r 0x2b, 1, 0, a1, zero, zero
+        addi a2, a1, 1
+    )");
+    EXPECT_REG("a0", 1);
+    EXPECT_REG("a1", 0x40e1dde7u);
+    EXPECT_REG("a2", 0x40e1dde8u);
+    EXPECT_EQ(perf.stalls, 1u); // load-use stalls
+    EXPECT_EQ(perf.instrs_retired, 9u);
+}
+
 TEST_F(Pipeline, TakenBranchFlushesTheTwoWrongPathInstructions) {
     const auto perf = run("taken_branch",
         "beq  zero, zero, target\n"

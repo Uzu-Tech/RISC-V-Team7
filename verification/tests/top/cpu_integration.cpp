@@ -122,3 +122,25 @@ TEST_F(CpuIntegration, RecursiveFibonacciRestoresTheStack) {
     EXPECT_REG("a0", 55);
     EXPECT_REG("sp", 0x20000);
 }
+
+// R-type instructions use the full funct7. I-type instructions use their immediate.
+TEST_F(CpuIntegration, DecoderUsesTheFullFunct7) {
+    load_cpu("decode_funct7", R"(
+        li   a0, 6
+        li   a1, 7
+        li   a2, 99
+        .insn r 0x33, 4, 2, a2, a0, a1   # unsupported funct7, must leave a2 alone
+        .insn r 0x33, 4, 1, t1, a1, a0   # div t1, 7, 6
+        .insn r 0x33, 0, 1, t0, a0, a1   # mul t0, a0, a1
+        sub  a3, a0, a1
+        li   a4, -64
+        srai a5, a4, 2
+        sra  a6, a4, a0
+        addi a7, a0, -1                  # funct7 bits = 1111111 (negative immediate)
+    )");
+    run_until_halt();
+    const std::vector<Register> expected = {
+        {"a2", 99}, {"t0", 42}, {"t1", 1}, {"a3", -1}, {"a5", -16}, {"a6", -1}, {"a7", 5},
+    };
+    EXPECT_REGS(expected);
+}

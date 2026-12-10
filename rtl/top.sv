@@ -29,7 +29,7 @@ module top
 
     logic redirect;
     logic [31:0] redirect_pc;
-    logic stall_if, stall_id, flush_id, flush_ex;
+    logic stall_if, stall_id, stall_ex, flush_id, flush_ex;
     logic mem_result_ready;
 
     // For perf counter
@@ -39,7 +39,7 @@ module top
     fetch u_fetch (
         .clk         (clk),
         .rst         (rst),
-        .stall_if    (stall_if),
+        .stall_if    (stall_if || stall_ex),
         .redirect    (redirect),
         .redirect_pc (redirect_pc),
 
@@ -50,7 +50,7 @@ module top
     if_id u_if_id (
         .clk      (clk),
         .rst      (rst),
-        .stall_id (stall_id),
+        .stall_id (stall_id || stall_ex),
         .flush_id (flush_id),
 
         .instr_F  (instr_F),
@@ -74,17 +74,21 @@ module top
     id_ex u_id_ex (
         .clk       (clk),
         .rst       (rst),
+        .stall_ex  (stall_ex),
         .flush_ex  (flush_ex),
         .decoded_D (decoded_D),
         .decoded_E (decoded_E)
     );
 
     execute u_execute (
+        .clk              (clk),
+        .rst              (rst),
         .decoded_E        (decoded_E),
         .result_M         (result_M),
         .result_W         (result_W),
         .mem_result_ready (mem_result_ready),
         .executed_E       (executed_E),
+        .stall_ex         (stall_ex),
         .redirect         (redirect),
         .redirect_pc      (redirect_pc)
     );

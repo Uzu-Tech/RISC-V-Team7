@@ -3,11 +3,14 @@ module control_unit
 (
     input   logic [6:0]     opcode,
     input   logic [2:0]     funct3,
-    input   logic           funct7b5, //only bit 5 of funct7 needed
+    input   logic [6:0]     funct7,   // full funct7: R-type instructions are told apart by it
     output  logic           reg_write,
     output  imm_type_t      imm_src,
     output  logic           alu_src,
     output  alu_ctrl_t      alu_ctrl,
+    output  logic           muldiv,
+    output  logic           modmulq,
+    output  keccak_op_t     keccak_op,
     output  logic           mem_write,
     output  pc_src_t        pc_src,
     output  result_src_t    result_src,
@@ -21,6 +24,9 @@ module control_unit
         reg_write = 1'b0;
         alu_src = 1'b0;
         alu_ctrl = ALU_ADD;
+        muldiv = 1'b0;
+        modmulq = 1'b0;
+        keccak_op = KECCAK_IDLE;
         imm_src = IMM_I;
         pc_src = PC_PLUS4;
         mem_write = 1'b0;
@@ -33,12 +39,45 @@ module control_unit
                 reg_write = 1'b1;
                 alu_src = 1'b1;
                 // so it only selects the alternate op for SRAI (There is no SUBI just ADDI).
-                alu_ctrl = alu_ctrl_t'({funct7b5 && funct3 == FUNCT3_SRL_SRA, funct3});
+                // Only funct7[5]: for every other I-type op these bits are the top of the immediate.
+                alu_ctrl = alu_ctrl_t'({funct7[5] && funct3 == FUNCT3_SRL_SRA, funct3});
             end
 
-            OPCODE_OP: begin // R-type ALU: funct7b5 selects SUB / SRA
-                reg_write = 1'b1;
-                alu_ctrl = alu_ctrl_t'({funct7b5, funct3});
+            OPCODE_OP: begin // R-type: funct7 picks the instruction group
+                case (funct7)
+                    FUNCT7_BASE,
+                    FUNCT7_ALT: begin // RV32I ALU: funct7[5] selects SUB / SRA
+                        reg_write = 1'b1;
+                        alu_ctrl = alu_ctrl_t'({funct7[5], funct3});
+                    end
+                    FUNCT7_MULDIV: begin // RV32M: multiply, divide, or remainder
+                        muldiv = 1'b1;
+                        reg_write = 1'b1;
+                    end
+                    default: begin end // unsupported: no register write
+                endcase
+            end
+
+            OPCODE_CUSTOM0: begin
+                modmulq = (funct3 == FUNCT3_MODMULQ && funct7 == FUNCT7_MODMULQ);
+                reg_write = modmulq;
+            end
+
+            OPCODE_CUSTOM1: begin
+                if (funct7 == 7'b0) begin
+                    case (funct3)
+                        FUNCT3_KWR: keccak_op = KECCAK_WRITE;
+                        FUNCT3_KRD: begin
+                            keccak_op = KECCAK_READ;
+                            reg_write = 1'b1;
+                        end
+                        FUNCT3_KROUND: keccak_op = KECCAK_ROUND;
+                        FUNCT3_KXOR:   keccak_op = KECCAK_XOR;
+                        FUNCT3_KCLEAR: keccak_op = KECCAK_CLEAR;
+                        FUNCT3_KPERM:  keccak_op = KECCAK_PERMUTE;
+                        default: begin end
+                    endcase
+                end
             end
 
             OPCODE_BRANCH: begin // B-type: branch_unit compares rs1/rs2 using funct3

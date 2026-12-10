@@ -1,11 +1,14 @@
 module execute
     import types::*;
 (
+    input  logic            clk,
+    input  logic            rst,
     input  decode_data_t    decoded_E,
     input  writeback_data_t result_M,
     input  writeback_data_t result_W,
     input  logic            mem_result_ready,
     output execute_data_t   executed_E,
+    output logic            stall_ex,
     output logic            redirect,
     output logic [31:0]     redirect_pc
 );
@@ -14,6 +17,9 @@ module execute
     localparam logic [1:0] FROM_WRITEBACK = 2'b01;
     logic [1:0] forward_a, forward_b;
     logic [31:0] rs1_forwarded, rs2_forwarded, alu_operand_b;
+    logic [31:0] alu_result, multiply_result, divide_result, keccak_result;
+    logic signed [15:0] modq_result;
+    logic multiply_op, divide_op, divide_done, keccak_stall;
 
     forwarding_unit u_forwarding_unit (
         .rs1_ex           (decoded_E.rs1),
@@ -49,8 +55,58 @@ module execute
         .ALU_Ctrl (decoded_E.alu_ctrl),
         .ALU_op1  (rs1_forwarded),
         .ALU_op2  (alu_operand_b),
-        .ALU_out  (executed_E.alu_result)
+        .ALU_out  (alu_result)
     );
+
+    assign multiply_op = decoded_E.valid && decoded_E.muldiv && decoded_E.funct3 <= FUNCT3_MULHU;
+    assign divide_op = decoded_E.valid && decoded_E.muldiv && decoded_E.funct3 >= FUNCT3_DIV;
+    assign stall_ex = (divide_op && !divide_done) || keccak_stall;
+
+    multiply u_multiply (
+        .funct3 (decoded_E.funct3),
+        .a      (rs1_forwarded),
+        .b      (rs2_forwarded),
+        .result (multiply_result)
+    );
+
+    divide u_divide (
+        .clk    (clk),
+        .rst    (rst),
+        .start  (divide_op && !divide_done),
+        .funct3 (decoded_E.funct3),
+        .a      (rs1_forwarded),
+        .b      (rs2_forwarded),
+        .done   (divide_done),
+        .result (divide_result)
+    );
+
+    modq u_modq (
+        .a      (rs1_forwarded[15:0]),
+        .b      (rs2_forwarded[15:0]),
+        .result (modq_result)
+    );
+    keccak u_keccak (
+        .clk        (clk),
+        .rst        (rst),
+        .valid      (decoded_E.valid),
+        .op         (decoded_E.keccak_op),
+        .index      (rs1_forwarded),
+        .write_word (rs2_forwarded),
+        .read_word  (keccak_result),
+        .stall      (keccak_stall)
+    );
+
+    always_comb begin
+        executed_E.alu_result = alu_result;
+        if (multiply_op)
+            executed_E.alu_result = multiply_result;
+        else if (divide_op)
+            executed_E.alu_result = divide_result;
+        else if (decoded_E.modmulq)
+            executed_E.alu_result = {{16{modq_result[15]}}, modq_result};
+        else if (decoded_E.keccak_op == KECCAK_READ)
+            executed_E.alu_result = keccak_result;
+    end
 
     branch_unit u_branch_unit (
         .pc          (decoded_E.pc),
@@ -63,7 +119,8 @@ module execute
         .redirect_pc (redirect_pc)
     );
 
-    assign executed_E.valid = decoded_E.valid;
+    // Let older instructions retire while sending bubbles downstream during multi-cycle operations.
+    assign executed_E.valid = decoded_E.valid && !stall_ex;
     assign executed_E.store_data = rs2_forwarded;
     assign executed_E.pc = decoded_E.pc;
     assign executed_E.imm = decoded_E.imm;

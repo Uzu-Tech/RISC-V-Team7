@@ -6,7 +6,7 @@
 package types;
     // Memory map
     localparam logic [31:0] INSTR_BASE       = 32'hBFC0_0000;
-    localparam int          INSTR_ADDR_WIDTH = 12;   // 4 KiB
+    localparam int          INSTR_ADDR_WIDTH = 16;   // 64 KiB
     localparam int          DATA_ADDR_WIDTH  = 17;   // 128 KiB
     localparam int          DATA_LOAD_BASE   = 'h1_0000; // data.hex / +DATA is loaded here (pdf input array)
 
@@ -49,6 +49,8 @@ package types;
         OPCODE_OP_IMM = 7'b0010011,
         OPCODE_STORE  = 7'b0100011,
         OPCODE_OP     = 7'b0110011,
+        OPCODE_CUSTOM0 = 7'b0001011,
+        OPCODE_CUSTOM1 = 7'b0101011,
         OPCODE_BRANCH = 7'b1100011,
         OPCODE_LUI   = 7'b0110111,
         OPCODE_AUIPC = 7'b0010111,
@@ -61,6 +63,34 @@ package types;
         FUNCT3_ADD_SUB, FUNCT3_SLL, FUNCT3_SLT, FUNCT3_SLTU,
         FUNCT3_XOR, FUNCT3_SRL_SRA, FUNCT3_OR, FUNCT3_AND
     } funct3_alu_t;
+
+    // funct7 for OP (R-type)
+    localparam logic [6:0] FUNCT7_BASE   = 7'b0000000;  // add, sll, slt, sltu, xor, srl, or, and
+    localparam logic [6:0] FUNCT7_ALT    = 7'b0100000;  // sub, sra
+    localparam logic [6:0] FUNCT7_MULDIV = 7'b0000001;
+
+    typedef enum logic [2:0] {
+        FUNCT3_MUL, FUNCT3_MULH, FUNCT3_MULHSU, FUNCT3_MULHU,
+        FUNCT3_DIV, FUNCT3_DIVU, FUNCT3_REM, FUNCT3_REMU
+    } funct3_muldiv_t;
+
+    // MODMULQ is an R-type instruction in the custom-0 opcode space.
+    localparam logic [2:0] FUNCT3_MODMULQ = 3'b000;
+    localparam logic [6:0] FUNCT7_MODMULQ = 7'b0000000;
+
+    // Custom-1 uses funct7=0. rs1 holds the word index or round number.
+    localparam logic [2:0] FUNCT3_KWR    = 3'b000;
+    localparam logic [2:0] FUNCT3_KRD    = 3'b001;
+    localparam logic [2:0] FUNCT3_KROUND = 3'b010;
+
+    localparam logic [2:0] FUNCT3_KXOR   = 3'b011;
+    localparam logic [2:0] FUNCT3_KCLEAR = 3'b100;
+    localparam logic [2:0] FUNCT3_KPERM  = 3'b101;
+
+    typedef enum logic [2:0] {
+        KECCAK_IDLE, KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND,
+        KECCAK_XOR, KECCAK_CLEAR, KECCAK_PERMUTE
+    } keccak_op_t;
 
     // funct3 for BRANCH
     typedef enum logic [2:0] {
@@ -115,9 +145,12 @@ package types;
         logic [4:0]  rd;          // Destination register number.
         logic        uses_rs1;    // Whether the instruction reads rs1.
         logic        uses_rs2;    // Whether the instruction reads rs2.
-        logic [2:0]  funct3;      // Branch comparison code for branch instructions.
+        logic [2:0]  funct3;      // Branch comparison or RV32M operation code.
         logic        reg_write;   // Enables the register-file write in Write Back.
         logic [3:0]  alu_ctrl;    // Selects the ALU operation.
+        logic        muldiv;     // Selects a standard RV32M operation.
+        logic        modmulq;     // Selects the modular multiplier result.
+        keccak_op_t  keccak_op;   // Selects a Keccak state operation.
         logic        alu_src;     // Selects the immediate for ALU operand B when high.
         pc_src_t     pc_src;      // Selects sequential, branch, or jump behavior.
         result_src_t result_src;  // Selects the result to write back.
