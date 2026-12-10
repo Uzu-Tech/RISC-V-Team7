@@ -202,9 +202,9 @@ target_link_libraries(bench_bp PRIVATE bp_models)
 set(OPT_MEMORY "-GL1_READ_CYCLES=4 -GMEMORY_READ_CYCLES=200")
 set(OPT_STEPS
     "No cache, not-taken|not_taken|-GENABLE_DATA_CACHE=0"
-    "+ L1 cache, write-through|not_taken|-GENABLE_DATA_CACHE=1"
-    "+ write-back|not_taken|-GWRITE_BACK=1"
-    "+ gshare predictor|gshare|-GWRITE_BACK=1")
+    "+ L1 cache, write-through|not_taken|-GENABLE_DATA_CACHE=1 -GWRITE_BACK=0 -GCACHE_LEVELS=1"
+    "+ write-back|not_taken|-GWRITE_BACK=1 -GCACHE_LEVELS=1"
+    "+ gshare predictor|gshare|-GWRITE_BACK=1 -GCACHE_LEVELS=1")
 add_library(opt_models STATIC)
 target_link_libraries(opt_models PUBLIC sim_support Threads::Threads)
 set(opt_includes "")

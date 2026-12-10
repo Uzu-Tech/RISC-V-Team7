@@ -52,8 +52,8 @@ Chosen by name with `BP_TYPE` (`make ... BP=<name>`). See the root README for re
 
 ## Data cache
 
-One write-through L1 cache by default. `top.sv`'s parameters choose write-back, up to three
-levels, a store queue, and memory latency.
+The default build uses all three cache levels with write-back. Use `CACHE_LEVELS` to
+choose the depth or set `WRITE_BACK=0` for a write-through L1.
 
 | Module | What it does | Principal | Helped |
 |---|---|---|---|

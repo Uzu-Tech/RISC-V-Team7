@@ -8,14 +8,14 @@ module top
     // with `make ... BP=<name>`; the tb/doit.sh flow uses this default.
     parameter string BP_TYPE = "not_taken",
 
-    // Data cache (see memory.sv). The default is one write-through L1 cache.
+    // Data cache (see memory.sv). The default is a three-level write-back cache.
     parameter bit          ENABLE_DATA_CACHE  = 1,
     parameter int unsigned L1_READ_CYCLES     = 1,
     parameter int unsigned MEMORY_READ_CYCLES = 1,
     parameter bit          ENABLE_STORE_QUEUE = 0,
     parameter bit          STORE_FORWARDING   = 0,
-    parameter bit          WRITE_BACK         = 0,
-    parameter int          CACHE_LEVELS       = 1
+    parameter bit          WRITE_BACK         = 1,
+    parameter int          CACHE_LEVELS       = 3
 ) (
     input  logic        clk,
     input  logic        rst,

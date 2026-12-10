@@ -21,8 +21,8 @@ programs and evaluation: see [Where to find our work](#where-to-find-our-work).
   tests, our F1 program and the reference pdf program.
 - **The full RV32I base instruction set,** except `FENCE`, `ECALL` and `EBREAK`, **and the full M
   extension** (multiply, divide and remainder).
-- **Data cache:** a 4 KiB, 2-way set-associative L1 cache with LRU replacement. It is
-  write-through by default. Write-back, L2 and L3 levels and a store queue are build options.
+- **Data cache:** a write-back hierarchy with 4 KiB L1, 16 KiB L2 and 64 KiB L3 by default.
+  Each level uses two ways per set and LRU replacement.
 - **Branch prediction:** you choose the predictor at build time from not-taken,
   backward-taken/forward-not-taken, bimodal and gshare. Every predictor has a return address stack.
 - **Exception handling:** an illegal instruction is skipped and its cause is recorded in `mcause`,
@@ -175,7 +175,15 @@ I reviewed and understood everything it produced, and I made the design decision
 
 I verified its output, and I implemented the extension in code myself.
 
-**Ankit:** [TODO]
+**Ankit:** I used an AI coding assistant for the following tasks.
+
+- Learning how cache replacement, write policies and store forwarding work.
+- Breaking my design into smaller steps and drafting checklists of what each part needed to do, which I added as comments in the code.
+- Helping write and debug parts of the cache RTL, tests and benchmark code.
+- Formatting my SystemVerilog and C++ code to make it easier to read.
+- Reviewing documentation drafts and formatting benchmark results.
+
+I made the system design decisions and decided what to change at each iteration. I reviewed the suggested code and made sure I understood what every line did.
 
 **Ivan:** [TODO]
 
