@@ -1,8 +1,18 @@
-module data_cache (
+module data_cache #(
+    parameter int unsigned L1_READ_CYCLES = 1,
+    parameter bit OVERLAP_FIRST_WORD = 1,
+    parameter bit WRITE_BACK = 0,
+    parameter bit LINE_LINK = 0
+) (
     input  logic        clk,
     input  logic        rst,
 
-    // One Memory-stage instruction at a time. Advance on the edge with done high.
+    input logic flush,
+    output logic flush_done,
+    input logic [127:0] incoming_line,
+    output logic [127:0] outgoing_line,
+
+    // Handle one instruction from the Memory stage at a time. Advance when done is high.
     input  logic        load_req,
     input  logic [31:0] load_addr,
     input  logic [2:0]  load_bytes,
@@ -15,19 +25,30 @@ module data_cache (
     input  logic [31:0] store_data,
     output logic        store_done,
 
-    output logic        mem_read,
+    output logic [31:0] load_hits, load_misses, store_hits, store_misses,
+    input  logic        mem_read_ready,
+    output logic        mem_read, mem_write,
+    input  logic        mem_write_ready,
+    output logic [31:0] mem_write_data,
     output logic [31:0] mem_addr,
-    input  logic [31:0] mem_read_data,
-    output logic [3:0]  mem_byte_enable,
-    output logic [31:0] mem_write_data
+    input  logic [31:0] mem_read_data
 );
     // Each set holds two lines. Each line holds 16 bytes.
     logic [15:0][7:0] data [0:127][0:1];
     logic [20:0]      tags [0:127][0:1];
-    logic [127:0][1:0] valid;
+    logic [127:0][1:0] valid, dirty;
     logic [127:0]      lru_way;
 
-    typedef enum logic [1:0] {IDLE, REFILL, NEXT_LINE} state_t;
+    typedef enum logic [2:0] {
+        IDLE,       // Look up the first line of the CPU request.
+        REFILL,     // Wait for the requested line from the next level.
+        NEXT_LINE,  // Look up the second line of a split access.
+        EVICT,      // Write back the dirty victim before refill.
+
+        SCAN,       // Find the next dirty slot during a flush.
+        CLEAN,      // Write the current dirty line and keep it cached.
+        FINISHED    // Hold flush_done until the requester drops flush.
+    } state_t;
     state_t state;
 
     // A set bit in byte_enable requests the byte at addr + that bit's index.
@@ -62,7 +83,11 @@ module data_cache (
     logic way0_hit, way1_hit, hit, hit_way, victim_way;
 
     assign line_number = request.addr[31:4] + 28'(second_line);
-    assign set_index = line_number[10:4];
+    logic [7:0] cursor;
+    logic scanning;
+    assign scanning = state == SCAN || state == CLEAN;
+    assign flush_done = state == FINISHED;
+    assign set_index = scanning ? cursor[7:1] : line_number[10:4];
     assign tag = line_number[31:11];
     assign way0_hit = valid[set_index][0] && tags[set_index][0] == tag;
     assign way1_hit = valid[set_index][1] && tags[set_index][1] == tag;
@@ -70,7 +95,8 @@ module data_cache (
     assign hit_way = way1_hit;
 
     always_comb begin
-        if      (!valid[set_index][0]) victim_way = 0;
+        if (scanning) victim_way = cursor[0];
+        else if (!valid[set_index][0]) victim_way = 0;
         else if (!valid[set_index][1]) victim_way = 1;
         else                           victim_way = lru_way[set_index];
     end
@@ -88,21 +114,52 @@ module data_cache (
     end
     assign needs_second_line = !second_line && lanes_here != request.byte_enable;
 
-    logic lookup, load_miss, line_done;
+    // Lookup and refill timing.
+    logic lookup, refill_needed, dirty_victim, line_done;
     logic [1:0] refill_word;
     logic [2:0][31:0] refill_data;
     logic last_refill_word;
     logic [15:0][7:0] refill_line, read_line;
 
-    assign lookup = !rst && ((state == IDLE && (load_req || store_req)) || state == NEXT_LINE);
-    assign load_miss = lookup && !request.is_store && !hit;
-    assign last_refill_word = !rst && state == REFILL && refill_word == 2'd3;
-    assign line_done = (lookup && !load_miss) || last_refill_word;
+    logic lookup_request;
+    assign lookup_request = !rst && ((state == IDLE && (load_req || store_req)) || state == NEXT_LINE);
+    read_delay #(.CYCLES(L1_READ_CYCLES)) u_lookup_delay (
+        .clk, .rst, .request(lookup_request), .ready(lookup)
+    );
+    assign refill_needed = lookup && !hit && (!request.is_store || (WRITE_BACK && (|lanes_here)));
+    assign dirty_victim = WRITE_BACK && valid[set_index][victim_way] && dirty[set_index][victim_way];
+    assign last_refill_word = mem_read_ready && state == REFILL && (LINE_LINK || refill_word == 2'd3);
+    assign line_done = (lookup && !refill_needed) || last_refill_word;
     assign load_done = line_done && !request.is_store && !needs_second_line;
     assign store_done = line_done && request.is_store && !needs_second_line;
 
-    // Use the fourth word directly for both the response and the cache fill.
-    assign refill_line = {mem_read_data, refill_data};
+    // Count each line lookup once. Refill cycles do not count as more lookups.
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            load_hits    <= '0;
+            load_misses  <= '0;
+            store_hits   <= '0;
+            store_misses <= '0;
+        end else if (lookup && (|lanes_here)) begin
+            if (request.is_store) begin
+                if (hit) store_hits <= store_hits + 1'b1;
+                else     store_misses <= store_misses + 1'b1;
+            end else begin
+                if (hit) load_hits <= load_hits + 1'b1;
+                else     load_misses <= load_misses + 1'b1;
+            end
+        end
+    end
+
+    // Use the arriving line for both the CPU response and the cache fill.
+    // On the word link, the fourth word completes the line.
+    always_comb begin
+        refill_line = LINE_LINK ? incoming_line : {mem_read_data, refill_data};
+        if (WRITE_BACK && request.is_store) begin
+            for (int lane = 0; lane < 4; lane++)
+                if (lanes_here[lane]) refill_line[position[lane][3:0]] = request.write_data[lane];
+        end
+    end
     assign read_line = last_refill_word ? refill_line : data[set_index][hit_way];
 
     always_comb begin
@@ -113,38 +170,69 @@ module data_cache (
         end
     end
 
-    //A refill reads four aligned words. A store writes once at its original byte address.
-    //data_mem reads combinationally. Present word zero during tag lookup so
-    //a miss can capture it on the same edge. A hit ignores the backing data.
-    assign mem_read = load_miss || (!rst && state == REFILL);
+    // When RAM responds in one cycle, the first word can arrive during tag lookup.
+    assign mem_read = (OVERLAP_FIRST_WORD && refill_needed && !dirty_victim) || (!rst && state == REFILL);
+    assign mem_write = !rst && (state == EVICT || state == CLEAN);
+    assign outgoing_line = data[set_index][victim_way];
+    assign mem_write_data = data[set_index][victim_way][4 * refill_word +: 4];
     always_comb begin
-        if (state == REFILL)       mem_addr = {line_number, refill_word, 2'b00};
-        else if (request.is_store) mem_addr = request.addr;
-        else                       mem_addr = {line_number, 4'b0000};
+        // Evictions use the outgoing tag. Refills use the requested tag.
+        if (mem_write) mem_addr = {tags[set_index][victim_way], set_index, refill_word, 2'b00};
+        else if (state == REFILL) mem_addr = {line_number, refill_word, 2'b00};
+        else if (request.is_store && !WRITE_BACK) mem_addr = request.addr;
+        else mem_addr = {line_number, 4'b0000};
     end
-    assign mem_write_data = request.write_data;
-    assign mem_byte_enable = store_done ? request.byte_enable : 4'b0000;
 
     always_ff @(posedge clk) begin
         if (rst) begin
             state <= IDLE;
             valid <= '0;
+            dirty <= '0;
             lru_way <= '0;
             second_line <= 0;
-        end else if (load_miss) begin
+        end else if (WRITE_BACK && state == IDLE && flush) begin
+            cursor <= 0;
+            refill_word <= 0;
+            state <= SCAN;
+        end else if (scanning) begin
+            // Advance only after the slot is clean or its writeback completes.
+            if (state == SCAN && dirty[set_index][victim_way]) state <= CLEAN;
+            else if (state == SCAN || mem_write_ready) begin
+                if (state == CLEAN) refill_word <= refill_word + 1'b1;
+                if (state == SCAN || LINE_LINK || refill_word == 3) begin
+                    dirty[set_index][victim_way] <= 0;
+                    refill_word <= 0;
+                    cursor <= cursor + 1'b1;
+                    state <= (&cursor) ? FINISHED : SCAN;
+                end
+            end
+        end else if (state == FINISHED && !flush) state <= IDLE;
+        else if (refill_needed) begin
             if (state == IDLE) saved_request <= request;
-            refill_data[0] <= mem_read_data;
-            refill_word <= 2'd1;
-            state <= REFILL;
+            refill_word <= 0;
+            if (mem_read_ready) begin
+                refill_data[0] <= mem_read_data;
+                refill_word <= 1;
+            end
+            state <= dirty_victim ? EVICT : REFILL;
+        end else if (state == EVICT && mem_write_ready) begin
+            refill_word <= refill_word + 1'b1;
+            if (LINE_LINK || refill_word == 3) begin
+                refill_word <= 0;
+                state <= REFILL;
+            end
         end else if (line_done) begin
+            // Update the cache once per line, then finish or look up the next line.
             if (last_refill_word) begin
                 data[set_index][victim_way]  <= refill_line;
+                dirty[set_index][victim_way] <= WRITE_BACK && request.is_store;
                 tags[set_index][victim_way]  <= tag;
                 valid[set_index][victim_way] <= 1;
                 lru_way[set_index]          <= !victim_way;
             end else if (hit && (|lanes_here)) begin
                 lru_way[set_index] <= !hit_way;
                 if (request.is_store) begin
+                    dirty[set_index][hit_way] <= WRITE_BACK;
                     for (int lane = 0; lane < 4; lane++) begin
                         if (lanes_here[lane])
                             data[set_index][hit_way][position[lane][3:0]] <= request.write_data[lane];
@@ -160,7 +248,7 @@ module data_cache (
             end else begin
                 state <= IDLE;
             end
-        end else if (mem_read) begin
+        end else if (mem_read_ready) begin
             refill_data[refill_word] <= mem_read_data;
             refill_word <= refill_word + 1'b1;
         end

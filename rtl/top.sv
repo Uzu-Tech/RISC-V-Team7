@@ -3,7 +3,17 @@
 // Port list matches the interface required by tb/doit.sh (see tb/verification.md).
 module top
     import types::*;
-(
+#(
+    parameter bit ENABLE_DATA_CACHE = 1,
+    parameter int unsigned L1_READ_CYCLES = 1,
+    parameter int unsigned MEMORY_READ_CYCLES = 1,
+    parameter bit ENABLE_STORE_QUEUE = 0,
+    parameter bit STORE_FORWARDING = 0,
+    parameter bit WRITE_BACK = 0,
+    parameter int CACHE_LEVELS = 1
+) (
+    input logic flush,
+    output logic flush_done,
     input   logic        clk,
     input   logic        rst,
     /* verilator lint_off UNUSEDSIGNAL */
@@ -102,7 +112,15 @@ module top
         .executed_M (executed_M)
     );
 
-    memory u_memory (
+    memory #(
+        .ENABLE_DATA_CACHE  (ENABLE_DATA_CACHE),
+        .ENABLE_STORE_QUEUE (ENABLE_STORE_QUEUE),
+        .WRITE_BACK (WRITE_BACK), .CACHE_LEVELS(CACHE_LEVELS),
+        .STORE_FORWARDING   (STORE_FORWARDING),
+        .L1_READ_CYCLES     (L1_READ_CYCLES),
+        .MEMORY_READ_CYCLES (MEMORY_READ_CYCLES)
+    ) u_memory (
+        .flush, .flush_done,
         .clk              (clk),
         .rst              (rst),
         .executed_M       (executed_M),

@@ -37,6 +37,28 @@ Other
 
 `BUILD=path` changes the build directory (default `build/`).
 
+## Compare cached and uncached pipelines
+
+Run `make bench` to compare uncached RAM with one, two, or three levels of cache. The caches write dirty lines back on eviction.
+Select a hierarchy with `ENABLE_DATA_CACHE=1`, `WRITE_BACK=1`, and `CACHE_LEVELS=1`, `2`, or `3`.
+The three cache levels hold 4, 16, and 64 KiB. Each set has two ways. A line holds 16 bytes
+and moves between caches in one cycle after lookup. RAM transfers each line as four words.
+On a store miss, the cache fetches the line before updating it.
+
+Each configuration runs bubble sort, both image sizes, the histogram, and the Gaussian
+reference program with the same inputs. At the end of each run, the runner pauses the CPU
+and requests a flush. The caches write their dirty lines down to RAM, starting with L1.
+The reported total includes the flush. The runner compares the registers and RAM with the
+uncached run and calculates the expected histogram counts separately.
+
+To change benchmark timing, set the CMake cache variables before running the benchmark:
+
+```sh
+cmake -S . -B build -DBENCH_L1_CYCLES=4 -DBENCH_MEMORY_CYCLES=200
+make bench
+```
+
+
 ## Provided verification tests (`tb/`)
 
 `make verify` runs the lecturers' `tb/doit.sh` script unchanged. It verilates

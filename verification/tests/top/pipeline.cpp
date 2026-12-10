@@ -76,6 +76,53 @@ TEST_F(Pipeline, LoadWithOneInstructionGapDoesNotStall) {
     EXPECT_EQ(perf.stalls, 0u);
 }
 
+TEST_F(Pipeline, CountsColdLoadNeighbourHitAndWriteThroughStores) {
+    run("cache_hits",
+        "addi t0, zero, 42\n"
+        "sw   t0, 0x100(zero)\n"
+        "lw   t1, 0x100(zero)\n"
+        "sb   t0, 0x104(zero)\n"
+        "lbu  t2, 0x104(zero)\n");
+    const auto cache = cpu().cache_perf();
+    EXPECT_EQ(cache.load_misses, 1u);
+    EXPECT_EQ(cache.load_hits, 1u);
+    EXPECT_EQ(cache.store_misses, 1u);
+    EXPECT_EQ(cache.store_hits, 1u);
+    EXPECT_REG("t1", 42);
+    EXPECT_REG("t2", 42);
+}
+
+TEST_F(Pipeline, CountsBothLinesOfACrossingAccess) {
+    run("cache_split",
+        "lui  t0, 0x12345\n"
+        "sw   t0, 0x10f(zero)\n"
+        "lw   t1, 0x10f(zero)\n"
+        "lw   t2, 0x10f(zero)\n");
+    const auto cache = cpu().cache_perf();
+    EXPECT_EQ(cache.load_misses, 2u);
+    EXPECT_EQ(cache.load_hits, 2u);
+    EXPECT_EQ(cache.store_misses, 2u);
+    EXPECT_EQ(cache.store_hits, 0u);
+    EXPECT_REG("t1", 0x12345000);
+    EXPECT_REG("t2", 0x12345000);
+}
+
+TEST_F(Pipeline, KeepsTwoWaysAndEvictsTheLeastRecentlyUsedLine) {
+    run("cache_lru",
+        "addi t0, zero, 0x100\n"
+        "lui  t1, 1\n"
+        "addi t2, t1, -0x700\n" // 0x900, same cache set as 0x100.
+        "lw   zero, 0(t0)\n"
+        "lw   zero, 0(t2)\n"
+        "lw   zero, 0(t0)\n"
+        "lw   zero, 0x100(t1)\n" // 0x1100 evicts 0x900.
+        "lw   zero, 0(t0)\n"
+        "lw   zero, 0(t2)\n");
+    const auto cache = cpu().cache_perf();
+    EXPECT_EQ(cache.load_hits, 2u);
+    EXPECT_EQ(cache.load_misses, 4u);
+}
+
 TEST_F(Pipeline, TakenBranchFlushesTheTwoWrongPathInstructions) {
     const auto perf = run("taken_branch",
         "beq  zero, zero, target\n"

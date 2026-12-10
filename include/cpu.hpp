@@ -9,6 +9,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "Vdut.h"
@@ -26,7 +27,8 @@ inline std::string hex32(std::uint32_t value) {
 }
 
 // Hold the CPU in reset for one cycle, leaving the PC at the start of instruction memory.
-inline void reset(CpuSim& sim) {
+template<class Model>
+inline void reset(TestBench::Simulator<Model>& sim) {
     sim->rst = 1;
     sim.tick();
     sim->rst = 0;
@@ -39,6 +41,10 @@ struct Perf {
     std::uint32_t instrs_retired, branches, mispredicts, stalls;
 };
 
+struct CachePerf {
+    std::uint32_t load_hits, load_misses, store_hits, store_misses;
+};
+
 struct Metrics {
     double cpi;            // average clock cycles per completed instruction
     double branch_acc;     // fraction of branches/jumps where Fetch took the right path
@@ -47,11 +53,12 @@ struct Metrics {
 };
 
 // Read-only view of internal CPU state (signals marked verilator public_flat_rd).
-class CpuView {
+template<class Model>
+class ModelView {
 public:
     static constexpr uint32_t IMEM_BASE = 0xBFC0'0000;
 
-    explicit CpuView(const Vdut& m) : r_(*m.rootp) {}
+    explicit ModelView(const Model& m) : r_(*m.rootp) {}
 
     // Fetch PC: the next instruction to be fetched (it may be on a path a branch later discards).
     uint32_t pc() const { return r_.top__DOT__PC; }
@@ -84,6 +91,15 @@ public:
                 r_.top__DOT__u_perf_counter__DOT__stalls};
     }
 
+    CachePerf cache_perf() const {
+        return {
+            r_.top__DOT__u_memory__DOT__load_hits,
+            r_.top__DOT__u_memory__DOT__load_misses,
+            r_.top__DOT__u_memory__DOT__store_hits,
+            r_.top__DOT__u_memory__DOT__store_misses,
+        };
+    }
+
     Metrics metrics() {
         Perf p = perf();
         auto ratio = [](double a, double b) { return b > 0 ? a / b : 0.0; };   // no divide-by-zero
@@ -96,27 +112,32 @@ public:
     }
 
 private:
-    const Vdut___024root& r_;
+    using Root = std::remove_pointer_t<decltype(Model::rootp)>;
+    const Root& r_;
 };
+
+using CpuView = ModelView<Vdut>;
 
 // Runs a program on the CPU and follows each instruction as it retires (writes its result).
 // The CPU is pipelined: the fetch PC runs ahead of the instruction writing back, and can go
 // down a path a branch later discards, so progress is tracked in Write Back instead.
 // Advance with tick() / step() / run_to_label() rather than sim().tick(), so retired_pc() stays right.
 // Shared by the testbenches (verification/tests/top/cpu_testbench.hpp), bench and Vbuddy runner.
-class CpuRunner {
+template<class Model>
+class ModelRunner {
+    using Sim = TestBench::Simulator<Model>;
 public:
     // Runs build/programs/<program>/ unless config.program gives another hex file (e.g. one from
     // Program::build_program). Starts held in reset for one cycle.
-    explicit CpuRunner(std::string program, TestBench::Config config = {})
+    explicit ModelRunner(std::string program, TestBench::Config config = {})
         : program_(std::move(program)) {
         if (config.program.empty()) config.program = Program::program_path(program_);
-        sim_ = std::make_unique<CpuSim>(config);
+        sim_ = std::make_unique<Sim>(config);
         reset();
     }
 
-    CpuSim& sim() { return *sim_; }
-    CpuView view() const { return CpuView(sim_->get()); }
+    Sim& sim() { return *sim_; }
+    ModelView<Model> view() const { return ModelView<Model>(sim_->get()); }
 
     // Hold the CPU in reset for one cycle; the pipeline empties and fetch restarts at IMEM_BASE.
     void reset() {
@@ -167,6 +188,8 @@ public:
 
 private:
     std::string program_;
-    std::unique_ptr<CpuSim> sim_;
+    std::unique_ptr<Sim> sim_;
     uint32_t retired_pc_ = 0;
 };
+
+using CpuRunner = ModelRunner<Vdut>;
