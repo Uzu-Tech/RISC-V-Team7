@@ -83,7 +83,7 @@ RV32I includes three further base instructions, `FENCE`, `ECALL` and `EBREAK`, s
 
 The final four instructions on this path were particularly useful for showing why decoding alone was insufficient. I extended the logic for `LUI`, `AUIPC`, `JAL` and `JALR` on `rv32i-jump-extension`. `JAL` and `JALR` must write `PC + 4` to the link register **while independently changing the next PC**. `JALR` must also clear bit zero of its computed destination. `AUIPC` writes `PC + immediate` without jumping, and `LUI` writes the immediate itself. That required new immediate formats, PC selection and result-source control to work together.
 
-[Jump and upper-immediate work](https://github.com/Uzu-Tech/RISC-V-Team7/commit/76bb21cd6e8ef1e153aa25828c5a1f334d570527) · [Integrated single-cycle revision](https://github.com/Uzu-Tech/RISC-V-Team7/commit/39ea42dcb54bce3f3b8c1d9e0023c7cffe135ce5)
+[Jump and upper-immediate work](https://github.com/Uzu-Tech/RISC-V-Team7/commit/76bb21cd6e8ef1e153aa25828c5a1f334d570527) · 
 
 ## How the execution and control path fits together
 
