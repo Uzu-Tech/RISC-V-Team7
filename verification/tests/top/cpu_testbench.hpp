@@ -48,6 +48,13 @@ protected:
         return runner_->sim();
     }
 
+    // Start a fresh CPU running one of the given programs (tb/f1/f1.S, tb/reference/pdf.s), with
+    // `data` loaded at 0x10000. No waveform: these runs are hundreds of thousands of cycles.
+    CpuSim& load_given_program(const std::string& name, const std::string& data = "") {
+        runner_ = std::make_unique<CpuRunner>(name, TestBench::Config{.data = data});
+        return runner_->sim();
+    }
+
     void reset_cpu() { runner_->reset(); }
     CpuView cpu() const { return runner_->view(); }
     std::uint32_t label_pc(const std::string& label) const { return runner_->label_pc(label); }

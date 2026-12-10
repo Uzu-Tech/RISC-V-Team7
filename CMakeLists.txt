@@ -220,7 +220,8 @@ if(BUILD_TESTING)
         target_include_directories("${test_name}" PRIVATE "${dir}")
         target_link_libraries("${test_name}" PRIVATE "${module}_model" GTest::gtest_main)
         target_compile_definitions("${test_name}" PRIVATE
-            WAVES_DIR="${CMAKE_BINARY_DIR}/waves/${module}")
+            WAVES_DIR="${CMAKE_BINARY_DIR}/waves/${module}"
+            SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
         gtest_discover_tests("${test_name}"
             TEST_PREFIX "${module}."
