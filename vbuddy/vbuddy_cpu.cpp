@@ -2,7 +2,7 @@
 //
 //   vbuddy_cpu f1 [clock_hz]
 //       F1 starting lights (tb/f1/f1.S): a0[7:0] drives the neopixel bar and 7-segment display.
-//       The default 830 Hz matches the delay constants in tb/f1/f1.S.
+//       At the default 1632 Hz, regular light steps are about one second apart.
 //       The Vbuddy flag (rotary button) drives the CPU's trigger input.
 //
 //   vbuddy_cpu pdf <data.mem>
@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     const std::string mode = argv[1];
 
     try {
-        if (mode == "f1") return run_f1(argc > 2 ? std::stod(argv[2]) : 830.0);
+        if (mode == "f1") return run_f1(argc > 2 ? std::stod(argv[2]) : 1632.0);
         if (mode == "pdf" && argc > 2) return run_pdf(argv[2]);
     } catch (const std::exception& e) {
         std::cerr << "vbuddy_cpu: " << e.what() << '\n';

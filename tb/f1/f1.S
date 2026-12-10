@@ -2,9 +2,8 @@
 .globl main
 
 .equ STEP_UNITS, 8
-# Each regular light step takes 8 * (2 * UNIT_LOOPS + 3) + 6 CPU cycles.
-.equ UNIT_LOOPS, 50       # 830 cycles, about one second on this setup
-.equ HOLD_UNIT_LOOPS, 15  # 33 cycles per LFSR count, about 40 ms on this setup
+.equ UNIT_LOOPS, 50       # Measured with the default predictor: 1632 cycles per regular light step
+.equ HOLD_UNIT_LOOPS, 15  # The LFSR selects how many delay units to hold all eight lights on
 
 main:
     li t2, 255            # all lights on

@@ -82,6 +82,11 @@ itself. `CPU_PARAMS="-G<param>=<value> ..."` sets other `top.sv` parameters, suc
 options. For the Vbuddy commands, copy `vbuddy.cfg.example` to `vbuddy.cfg` and put your serial port
 on its first line.
 
+Connect the Vbuddy and run `make f1`. With the default predictor, each regular light change
+takes 1,632 simulated cycles. The default clock is 1,632 Hz, so one more light comes on about
+every second. The terminal prints the elapsed milliseconds and CPU cycles for each change,
+including the final hold before all the lights go out. Press Ctrl+C to stop.
+
 ## Verification
 
 | Test | Result |

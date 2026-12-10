@@ -51,7 +51,7 @@ BENCH_BP_RESULTS ?= bench/bp_results.md
 BENCH_OPT_RESULTS ?= bench/opt_results.md
 
 # Vbuddy programs
-F1_HZ      ?= 830
+F1_HZ      ?= 1632
 DIST       ?= gaussian
 DIST_FILE   = tb/reference/$(DIST).mem
 
