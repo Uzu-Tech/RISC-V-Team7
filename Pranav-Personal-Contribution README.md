@@ -15,10 +15,9 @@ The order below follows the above:
 
 1. [RV32I instructions](#1rv32i-instructions)
 2. [Pipeline forwarding and data hazards](#2-pipeline-forwarding-and-data-hazard-handling)
-3. [Geometric algebra extension: GPROD2](#3-geometric-algebra-extension--gprod2)
-4. [Exception detection](#4-exception-detection-)
-5. [Verification and remaining work](#5-evaluation-and-outstanding-work)
-6. [References](#6-research-references)
+3. [Exception detection](#3-exception-detection-)
+4. [Geometric algebra extension: GPROD2](#4-geometric-algebra-extension--gprod2)
+5. [References](#5-research-references)
 
 ---
 # 1.RV32I instructions
@@ -738,7 +737,7 @@ That made priority and readiness more important than simply detecting dependenci
 
 ---
 
-# 3. Exception detection and record-and-skip
+# 3. Exception detection
 
 ## Responsibility and requirements
 
