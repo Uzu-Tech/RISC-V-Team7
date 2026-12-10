@@ -22,7 +22,7 @@ The order below follows the above:
 ---
 # 1.RV32I instructions
 
-## Stage 1. The starting point: Lab 4's reduced CPU
+## Stage 1: The starting point: Lab 4's reduced CPU
 
 In Lab 4, we were asked to construct a **single-cycle processor that could run a counter program using `ADDI` and `BNE`**. 
 I took the control-unit, sign-extension and instruction-memory side of that reduced design. My first decoder only needed to recognise two cases: `ADDI` writes an ALU result into a register, while `BNE` compares two registers and changes the next PC if they differ. The immediate generator had to interpret an ordinary I-type immediate for `ADDI` and rearrange the scattered B-type bits for a branch offset. In other words, even two instructions required the decoder, immediate generator, ALU inputs and PC selection to agree.
@@ -48,7 +48,7 @@ This is the code snipper for `ADDI`/`BNE` decode from the minimal Lab 4 implemen
             end
 ```
 
-## Stage 2. Building `control-alu-extension` from the reduced design
+## Stage 2: Building `control-alu-extension` from the reduced design
 
 I created `control-alu-extension` from `main` to take the CPU beyond that two-instruction starting point. I expanded the control decoder alongside `alu.sv` and `sign_extend.sv`, because adding an instruction to only one of those modules would not make it executable.
 
@@ -61,7 +61,7 @@ The byte/halfword memory datapath itself was developed by my teammate Ankit; whi
 The key design decision was to keep the modules consistent. `control_unit.sv` selects **what** to do, `sign_extend.sv` builds the correctly sized operand or branch offset, and `alu.sv` performs the selected calculation. If any one of those disagrees with the instruction encoding, the result can look plausible while still being wrong.
 
 
-## Stage 3. Further Stretch goal to 37 RV32I instructions
+## Stage 3: Further Stretch goal to 37 RV32I instructions
 
 Once the arithmetic and basic control logic were in place, I continued the extension towards the **37 ordinary computational and control-flow RV32I instructions**. 
 
@@ -79,7 +79,7 @@ The final set covered ten register arithmetic operations, nine immediate arithme
 
 RV32I includes three further base instructions, `FENCE`, `ECALL` and `EBREAK`, so this is the **37-instruction stretch-goal subset**, My responsibility was principally the ALU, control logic, immediate generation and upper-immediate/jump extensions; teammates developed the memory datapath, dedicated branch-unit integration and other CPU components.
 
-## Stage 4. Completing upper immediates and jumps
+## Stage 4: Completing upper immediates and jumps
 
 The final four instructions on this path were particularly useful for showing why decoding alone was insufficient. I extended the logic for `LUI`, `AUIPC`, `JAL` and `JALR` on `rv32i-jump-extension`. `JAL` and `JALR` must write `PC + 4` to the link register **while independently changing the next PC**. `JALR` must also clear bit zero of its computed destination. `AUIPC` writes `PC + immediate` without jumping, and `LUI` writes the immediate itself. That required new immediate formats, PC selection and result-source control to work together.
 
