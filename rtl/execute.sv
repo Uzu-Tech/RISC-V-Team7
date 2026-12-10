@@ -1,16 +1,21 @@
 module execute
     import types::*;
 (
+    input  logic            clk,
+    input  logic            rst,
     input  decode_data_t    decoded_data,
-    input  logic            stall,          // Held in Execute this cycle: take effect later
+    input  logic            mem_wait,       // Memory is holding Execute: take effect later
     input  writeback_data_t wb_data_M,      // For forwarding
     input  writeback_data_t wb_data_W,
 
     output execute_data_t   executed_data,
     output redirect_t       redirect,
-    output bp_update_t      bp_update
+    output bp_update_t      bp_update,
+    output logic            busy            // A multi-cycle operation needs more cycles
 );
     logic [31:0] pc_plus4, rs1_value, rs2_value, alu_b, alu_out, result;
+    logic [31:0] multiply_out, keccak_out, ex_out;
+    logic [15:0] modq_out;
 
     assign pc_plus4 = decoded_data.pc + 32'd4;
 
@@ -34,8 +39,45 @@ module execute
         .ALU_out  (alu_out)
     );
 
+    // ----- Post-quantum extension (Ivan) -----
+
+    multiply u_multiply (
+        .funct3 (decoded_data.ex.muldiv_op),
+        .a      (rs1_value),
+        .b      (rs2_value),
+
+        .result (multiply_out)
+    );
+
+    modq u_modq (
+        .a      (rs1_value[15:0]),
+        .b      (rs2_value[15:0]),
+
+        .result (modq_out)
+    );
+
+    // A Keccak operation only acts in the cycle Execute moves on, so a held one runs once.
+    keccak u_keccak (
+        .clk        (clk),
+        .rst        (rst),
+        .valid      (decoded_data.valid && !mem_wait),
+        .op         (decoded_data.ex.keccak_op),
+        .index      (rs1_value),
+        .write_word (rs2_value),
+
+        .read_word  (keccak_out),
+        .stall      (busy)
+    );
+
+    always_comb begin
+        if (decoded_data.ex.muldiv)                        ex_out = multiply_out;
+        else if (decoded_data.ex.modmulq)                  ex_out = {{16{modq_out[15]}}, modq_out};
+        else if (decoded_data.ex.keccak_op == KECCAK_READ) ex_out = keccak_out;
+        else                                               ex_out = alu_out;
+    end
+
     branch_unit u_branch_unit (
-        .valid       (decoded_data.valid && !stall),
+        .valid       (decoded_data.valid && !mem_wait),
         .pc          (decoded_data.pc),
         .pc_plus4    (pc_plus4),
         .rs1         (rs1_value),
@@ -55,12 +97,12 @@ module execute
             RESULT_PC4:    result = pc_plus4;
             RESULT_IMM:    result = decoded_data.imm;
             RESULT_PC_IMM: result = decoded_data.pc + decoded_data.imm;
-            default:       result = alu_out;    // ALU ops, and the address for loads/stores.
+            default:       result = ex_out;     // ALU ops, and the address for loads/stores.
         endcase
     end
 
     assign executed_data = '{
-        valid:      decoded_data.valid,
+        valid:      decoded_data.valid && !busy,   // Bubbles go on while a permutation runs
         pc:         decoded_data.pc,
         result:     result,
         store_data: rs2_value,

@@ -6,6 +6,7 @@ module hazard_unit
     input  decode_data_t decoded_E,     // Instruction in Execute
     input  redirect_t    redirect,      // Execute found a misprediction
     input  logic         memory_wait,   // Memory is still busy with a load or store
+    input  logic         execute_busy,  // Execute needs more cycles (Keccak permutation)
 
     output logic         stall_if,
     output logic         stall_id,
@@ -34,12 +35,13 @@ module hazard_unit
                     || waits_for(decoded_D.rs2, decoded_E.wb.rd));
 
     // Memory wait: hold every stage up to Memory, and let Write Back drain.
+    // Execute busy: hold every stage up to Execute; Execute sends bubbles on meanwhile.
     // Load-use: hold Fetch and Decode, send a bubble into Execute.
     // Mispredict: the instructions in Decode and Execute's input are on the wrong path.
     // (Execute never redirects while it is held.)
-    assign stall_if  = load_use || memory_wait;
-    assign stall_id  = load_use || memory_wait;
-    assign stall_ex  = memory_wait;
+    assign stall_if  = load_use || memory_wait || execute_busy;
+    assign stall_id  = load_use || memory_wait || execute_busy;
+    assign stall_ex  = memory_wait || execute_busy;
     assign stall_mem = memory_wait;
     assign flush_id  = redirect.valid;
     assign flush_ex  = load_use || redirect.valid;

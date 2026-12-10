@@ -37,7 +37,7 @@ module top
 
     // Hazard control
     logic stall_if, stall_id, stall_ex, stall_mem, flush_id, flush_ex, flush_wb, load_use;
-    logic memory_wait;
+    logic memory_wait, execute_busy;
 
     // Debugging signals, read by the testbenches and Vbuddy runner (include/cpu.hpp).
     logic [31:0] pc           /* verilator public_flat_rd */;  // Fetch PC
@@ -107,14 +107,17 @@ module top
     // ----- Execute -----
 
     execute u_execute (
+        .clk           (clk),
+        .rst           (rst),
         .decoded_data  (decoded_data_E),
-        .stall         (stall_ex),
+        .mem_wait      (memory_wait),
         .wb_data_M     (wb_data_M),
         .wb_data_W     (wb_data_W),
 
         .executed_data (executed_data_E),
         .redirect      (redirect),
-        .bp_update     (bp_update)
+        .bp_update     (bp_update),
+        .busy          (execute_busy)
     );
 
     pipe_reg #(.T(execute_data_t)) u_ex_mem (
@@ -164,7 +167,8 @@ module top
         .decoded_D (decoded_data_D),
         .decoded_E (decoded_data_E),
         .redirect    (redirect),
-        .memory_wait (memory_wait),
+        .memory_wait  (memory_wait),
+        .execute_busy (execute_busy),
 
         .stall_if    (stall_if),
         .stall_id    (stall_id),

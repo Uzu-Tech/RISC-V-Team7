@@ -15,7 +15,11 @@ module control_unit
         ex  = '{alu_ctrl:    ALU_ADD,
                 alu_src:     1'b0,
                 pc_src:      PC_PLUS4,
-                branch_type: branch_t'(instr.funct3)};
+                branch_type: branch_t'(instr.funct3),
+                muldiv:      1'b0,
+                muldiv_op:   funct3_muldiv_t'(instr.funct3),
+                modmulq:     1'b0,
+                keccak_op:   KECCAK_IDLE};
 
         mem = '{write:       1'b0,
                 size:        mem_size_t'(instr.funct3[1:0]),  // Only matters for loads/stores
@@ -34,9 +38,40 @@ module control_unit
                                             instr.funct3});
             end
 
-            OPCODE_OP: begin // R-type: funct7b5 selects SUB / SRA
-                wb.reg_write = 1'b1;
-                ex.alu_ctrl  = alu_ctrl_t'({instr.funct7[5], instr.funct3});
+            OPCODE_OP: begin // R-type: funct7 picks the instruction group
+                case (instr.funct7)
+                    FUNCT7_BASE, FUNCT7_ALT: begin // RV32I: funct7b5 selects SUB / SRA
+                        wb.reg_write = 1'b1;
+                        ex.alu_ctrl  = alu_ctrl_t'({instr.funct7[5], instr.funct3});
+                    end
+                    FUNCT7_MULDIV: begin // RV32M: only the multiplies (funct3[2] = 0) exist
+                        ex.muldiv    = !instr.funct3[2];
+                        wb.reg_write = !instr.funct3[2];
+                    end
+                    default: ; // Unsupported: no register write
+                endcase
+            end
+
+            OPCODE_CUSTOM0: begin // MODMULQ
+                ex.modmulq   = instr.funct3 == FUNCT3_MODMULQ && instr.funct7 == FUNCT7_MODMULQ;
+                wb.reg_write = ex.modmulq;
+            end
+
+            OPCODE_CUSTOM1: begin // Keccak state operations
+                if (instr.funct7 == 7'b0) begin
+                    case (instr.funct3)
+                        FUNCT3_KWR:    ex.keccak_op = KECCAK_WRITE;
+                        FUNCT3_KRD: begin
+                            ex.keccak_op = KECCAK_READ;
+                            wb.reg_write = 1'b1;
+                        end
+                        FUNCT3_KROUND: ex.keccak_op = KECCAK_ROUND;
+                        FUNCT3_KXOR:   ex.keccak_op = KECCAK_XOR;
+                        FUNCT3_KCLEAR: ex.keccak_op = KECCAK_CLEAR;
+                        FUNCT3_KPERM:  ex.keccak_op = KECCAK_PERMUTE;
+                        default: ;
+                    endcase
+                end
             end
 
             OPCODE_BRANCH: begin

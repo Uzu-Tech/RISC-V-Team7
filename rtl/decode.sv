@@ -11,6 +11,7 @@ module decode
 );
     instruction_t instr;
     imm_type_t    imm_src;
+    ex_ctrl_t     ex;
     logic [31:0]  rs1_value, rs2_value;
 
     assign instr = fetched_data.instr;
@@ -37,7 +38,7 @@ module decode
         .instr   (instr),
 
         .imm_src (imm_src),
-        .ex      (decoded_data.ex),
+        .ex      (ex),
         .mem     (decoded_data.mem),
         .wb      (decoded_data.wb)
     );
@@ -49,6 +50,7 @@ module decode
         .sign_extended_imm (decoded_data.imm)
     );
 
+    assign decoded_data.ex      = ex;
     assign decoded_data.valid   = fetched_data.valid;
     assign decoded_data.pc      = fetched_data.pc;
     assign decoded_data.bp_pred = fetched_data.bp_pred;
@@ -58,12 +60,16 @@ module decode
         value: read_reg(instr.rs1, rs1_value),
         used:  instr.opcode inside {OPCODE_OP, OPCODE_OP_IMM, OPCODE_LOAD,
                                     OPCODE_STORE, OPCODE_BRANCH, OPCODE_JALR}
+            || ex.modmulq
+            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND, KECCAK_XOR}
     };
 
     assign decoded_data.rs2 = '{
         addr:  instr.rs2,
         value: read_reg(instr.rs2, rs2_value),
         used:  instr.opcode inside {OPCODE_OP, OPCODE_STORE, OPCODE_BRANCH}
+            || ex.modmulq
+            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_XOR}
     };
 
 endmodule
