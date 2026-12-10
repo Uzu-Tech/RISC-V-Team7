@@ -109,10 +109,10 @@ pdf: vbuddy vbuddy-cfg
 deps:
 ifneq ($(shell command -v apt-get),)
 	sudo apt-get update
-	sudo apt-get install -y cmake build-essential verilator libgtest-dev \
+	sudo apt-get install -y cmake build-essential verilator libgtest-dev zlib1g-dev liblz4-dev \
 		gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
 else ifneq ($(shell command -v brew),)
-	brew install cmake verilator googletest riscv64-elf-gcc riscv64-elf-binutils
+	brew install cmake verilator googletest lz4 riscv64-elf-gcc riscv64-elf-binutils
 else
 	@echo "Install CMake, Verilator 5, GoogleTest and a RISC-V GCC toolchain manually." >&2
 	@exit 1

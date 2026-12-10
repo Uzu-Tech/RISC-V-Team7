@@ -53,7 +53,7 @@ evaluation than `main` has. Our other branches were only used to merge work into
 | Branch | What it holds |
 |---|---|
 | `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
-| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s ML-KEM work. [Hardware modules](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9fadca2293df7bb518e76e9c8325097facf311d8/rtl) · [ML-KEM exchange program](https://github.com/Uzu-Tech/RISC-V-Team7/blob/9fadca2293df7bb518e76e9c8325097facf311d8/verification/pqc/mlkem/main.c#L47-L57) · [Modular multiplication and Keccak pipeline tests](https://github.com/Uzu-Tech/RISC-V-Team7/blob/9fadca2293df7bb518e76e9c8325097facf311d8/verification/tests/top/pipeline.cpp#L99-L193) · [Standalone tests](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9223b71a032af328ca1a9a2ad71aa269cab03f5e/verification/tests) · [ML-KEM benchmark reports](https://github.com/Uzu-Tech/RISC-V-Team7/tree/9223b71a032af328ca1a9a2ad71aa269cab03f5e/bench) |
+| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s ML-KEM-512 extension for the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
 | `extension-geometric-algebra` | `gprod2` and `bca_accumulator`, with their testbench. |
 | `matrix-extension` | `matvec2` and the financial data it was evaluated on. |
 
@@ -62,12 +62,53 @@ custom-0, which `modmulq` also needs.
 
 ## Building and running
 
-You need CMake, Verilator 5, GoogleTest and a RISC-V GCC toolchain. `make deps` installs them with
-apt-get or Homebrew.
+From the cloned or unzipped repository, open a terminal in the directory containing the
+top-level `Makefile`. The simulator runs on your computer using Verilator 5 and a native C++20
+compiler. The tests use GoogleTest. RISC-V GCC compiles the programs that run inside the
+simulated CPU.
 
 ```sh
-make deps                  # install the dependencies, once
-make                       # build the CPU and run our tests
+make deps                  # install dependencies with apt-get or Homebrew
+verilator --version        # check that the version starts with 5.
+```
+
+On Ubuntu 22.04, the default packages include Verilator 4 and a RISC-V assembler that cannot
+read `.option arch, +m` in the multiply/divide test. On that release, install Verilator 5.x
+and a bare-metal RISC-V toolchain with RV32I/ILP32 support (tested with GCC 12.2 and
+binutils 2.39). Put their `bin` directories first on your `PATH` before the first build.
+[Verilator installation guide](https://verilator.org/guide/latest/install.html#git-quick-install) ·
+[RISC-V GNU toolchain installation guide](https://github.com/riscv-collab/riscv-gnu-toolchain#installation)
+
+Build the simulator and run the tests from the repository root. This uses CMake 3.20 or newer.
+
+```sh
+make
+```
+
+The tests run without a Vbuddy attached. A successful run ends with `100% tests passed`.
+
+### If CMake cannot find Threads
+
+Configuring with the bare-metal RISC-V C++ compiler produced this error on Ubuntu.
+
+```text
+CMake Error at /usr/share/cmake-3.22/Modules/FindPackageHandleStandardArgs.cmake:230 (message):
+  Could NOT find Threads (missing: Threads_FOUND)
+```
+
+CMake checks for the simulator's thread support using the C++ compiler cached in the build
+directory. If it selected `riscv64-unknown-elf-g++` or `riscv64-elf-g++`, use the host
+compiler in a fresh build directory. From the repository root, run
+
+```sh
+CXX=/usr/bin/c++ make BUILD=build/host
+```
+
+Use `BUILD=build/host` on subsequent Make commands to reuse that configuration.
+
+### Other commands
+
+```sh
 make verify                # run the given tests with the given tb/doit.sh
 make f1                    # run our F1 program on the Vbuddy (F1_HZ= sets the clock rate)
 make pdf DIST=gaussian     # run the reference pdf program on the Vbuddy (gaussian, noisy or triangle)
@@ -93,8 +134,8 @@ including the final hold before all the lights go out. Press Ctrl+C to stop.
 |---|---|
 | Given tests (`tb/asm`, `make verify`) | 5 of 5 pass on `main`, `single-cycle-CPU` and `pipelined-cpu`: [`tb/results/given_tests.log`](tb/results/given_tests.log) |
 | Our tests (`verification/tests/top`, `make`) | 13 of 13 pass: [`tb/results/our_tests.log`](tb/results/our_tests.log) |
-| F1 program on the Vbuddy | [TODO: video in `tb/`] |
-| Reference pdf program on the Vbuddy | [TODO: screenshot of the plot in `tb/`] |
+| F1 program on the Vbuddy | [Watch the F1 starting lights](tb/results/vbuddy-f1-lights.mp4) |
+| Reference pdf program on the Vbuddy | [Watch the Vbuddy plot the distribution](tb/results/vbuddy-pdf.mp4) |
 
 Our tests run whole programs on the CPU:
 - **Integration tests:** stores and loads, branches, jumps and recursion. They check the registers
@@ -134,7 +175,7 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 
 | Part | Kobi | Ankit | Pranav | Ivan |
 |---|:-:|:-:|:-:|:-:|
-| F1 program (`tb/f1/f1.S`) | | | | Principal |
+| F1 assembly (`tb/f1/f1.S`) and Vbuddy demonstration | | | | Principal |
 | ALU | Principal | | | |
 | Register file | Principal | Helped | | |
 | Control unit, sign extension | Helped | | Principal | |
@@ -142,7 +183,7 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 | Instruction memory | | Helped | Principal | |
 | Data memory, load/store unit | | Principal | | |
 | Program counter | | | | Principal |
-| Single-cycle CPU integration | Principal | | | Principal |
+| Single-cycle CPU integration | Principal (module interfaces) | | | Principal (complete `top.sv` wiring) |
 | Pipeline registers and stage split | Helped | Principal | | |
 | Forwarding unit | Helped | Principal | Principal | |
 | Hazard unit | Principal | | | |
@@ -190,7 +231,12 @@ I verified its output, and I implemented the extension in code myself.
 
 I made the system design decisions and decided what to change at each iteration. I reviewed the suggested code and made sure I understood what every line did.
 
-**Ivan:** [TODO]
+**Ivan**
+
+- AI helped me understand PQClean’s C code.
+- AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
+- I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
+- AI helped me format my statement and check it covered what the brief asked for.
 
 ## Repository layout
 
