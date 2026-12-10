@@ -16,6 +16,8 @@ module execute
     logic [31:0] pc_plus4, rs1_value, rs2_value, alu_b, alu_out, result;
     logic [31:0] multiply_out, keccak_out, ex_out;
     logic [15:0] modq_out;
+    logic        overflow, fault;
+    logic [31:0] mcause;
 
     assign pc_plus4 = decoded_data.pc + 32'd4;
 
@@ -73,8 +75,32 @@ module execute
         if (decoded_data.ex.muldiv)                        ex_out = multiply_out;
         else if (decoded_data.ex.modmulq)                  ex_out = {{16{modq_out[15]}}, modq_out};
         else if (decoded_data.ex.keccak_op == KECCAK_READ) ex_out = keccak_out;
+        else if (decoded_data.ex.read_mcause)              ex_out = mcause;
         else                                               ex_out = alu_out;
     end
+
+    // ----- Exception handling (Pranav) -----
+
+    // Addition overflows for equal operand signs, subtraction for opposite signs.
+    // Either way the wrapped result has the opposite sign to the first operand.
+    always_comb begin
+        overflow = 1'b0;
+        if (decoded_data.ex.check_overflow && alu_out[31] != rs1_value[31]) begin
+            if (decoded_data.ex.alu_ctrl == ALU_SUB) overflow = rs1_value[31] != alu_b[31];
+            else                                     overflow = rs1_value[31] == alu_b[31];
+        end
+    end
+
+    exception_unit u_exception_unit (
+        .clk      (clk),
+        .rst      (rst),
+        .valid    (decoded_data.valid && !mem_wait),
+        .illegal  (decoded_data.ex.illegal),
+        .overflow (overflow),
+
+        .fault    (fault),
+        .mcause   (mcause)
+    );
 
     branch_unit u_branch_unit (
         .valid       (decoded_data.valid && !mem_wait),
@@ -102,7 +128,8 @@ module execute
     end
 
     assign executed_data = '{
-        valid:      decoded_data.valid && !busy,   // Bubbles go on while a permutation runs
+        // Bubbles go on while a permutation runs. A fault skips just this instruction.
+        valid:      decoded_data.valid && !busy && !fault,
         pc:         decoded_data.pc,
         result:     result,
         store_data: rs2_value,

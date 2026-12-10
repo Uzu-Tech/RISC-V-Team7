@@ -58,8 +58,12 @@ package types;
         OPCODE_LUI    = 7'b0110111,
         OPCODE_AUIPC  = 7'b0010111,
         OPCODE_JALR   = 7'b1100111,
-        OPCODE_JAL    = 7'b1101111
+        OPCODE_JAL    = 7'b1101111,
+        OPCODE_SYSTEM = 7'b1110011  // Only csrr rd, mcause
     } opcode_t;
+
+    localparam logic [2:0]  FUNCT3_CSRRS = 3'b010;
+    localparam logic [11:0] CSR_MCAUSE   = 12'h342;
 
     // funct3 for OP / OP-IMM
     typedef enum logic [2:0] {
@@ -177,6 +181,10 @@ package types;
         funct3_muldiv_t muldiv_op;
         logic           modmulq;    // The result comes from the modular multiplier.
         keccak_op_t     keccak_op;  // Keccak state operation (KECCAK_IDLE for none).
+        // Exception handling
+        logic           illegal;        // Not a supported encoding: skipped, mcause = 2.
+        logic           check_overflow; // ADD, ADDI or SUB: skipped on signed overflow, mcause = 24.
+        logic           read_mcause;    // csrr rd, mcause.
     } ex_ctrl_t;
 
     // Controls used in Memory.

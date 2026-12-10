@@ -58,18 +58,18 @@ module decode
     assign decoded_data.rs1 = '{
         addr:  instr.rs1,
         value: read_reg(instr.rs1, rs1_value),
-        used:  instr.opcode inside {OPCODE_OP, OPCODE_OP_IMM, OPCODE_LOAD,
-                                    OPCODE_STORE, OPCODE_BRANCH, OPCODE_JALR}
+        used:  !ex.illegal && (instr.opcode inside {OPCODE_OP, OPCODE_OP_IMM, OPCODE_LOAD,
+                                                    OPCODE_STORE, OPCODE_BRANCH, OPCODE_JALR}
             || ex.modmulq
-            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND, KECCAK_XOR}
+            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_READ, KECCAK_ROUND, KECCAK_XOR})
     };
 
     assign decoded_data.rs2 = '{
         addr:  instr.rs2,
         value: read_reg(instr.rs2, rs2_value),
-        used:  instr.opcode inside {OPCODE_OP, OPCODE_STORE, OPCODE_BRANCH}
+        used:  !ex.illegal && (instr.opcode inside {OPCODE_OP, OPCODE_STORE, OPCODE_BRANCH}
             || ex.modmulq
-            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_XOR}
+            || ex.keccak_op inside {KECCAK_WRITE, KECCAK_XOR})
     };
 
 endmodule
