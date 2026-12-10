@@ -746,7 +746,7 @@ That made priority and readiness more important than simply detecting dependenci
 
 The `exception-handling` branch implements an `exception_unit.sv` that detects faults in Execute, stores their cause in `mcause` and invalidates the faulting instruction so that it cannot write to registers or memory. 
 
-The following valid instruction continues. This is a **record-and-skip fault-handling extension**, as opposed to a complete machine-mode trap handler. [Commit `1328134`](https://github.com/Uzu-Tech/RISC-V-Team7/commit/1328134bc2715d3082e3c18017ed5606d388939d).
+The following valid instruction continues. This is a **record-and-skip fault-handling extension**, as opposed to a complete machine-mode trap handler.
 
 ## Implementation
 
