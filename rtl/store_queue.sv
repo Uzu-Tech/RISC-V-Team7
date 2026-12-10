@@ -3,11 +3,11 @@ module store_queue (
     input  logic        push, pop,
     input  logic [31:0] store_addr, store_data,
     input  logic [3:0]  store_mask,
+    input  logic [31:0] load_addr,
+
     output logic        has_space, pending,
     output logic [31:0] head_addr, head_data,
     output logic [3:0]  head_mask,
-
-    input  logic [31:0] load_addr,
     output logic [3:0]  match_mask,
     output logic [31:0] match_data
 );

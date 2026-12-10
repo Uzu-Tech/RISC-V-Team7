@@ -1,6 +1,7 @@
 /* verilator lint_off UNUSEDSIGNAL */  // clk and rst are unused when CYCLES <= 1
 module read_delay #(parameter int unsigned CYCLES = 1) (
     input  logic clk, rst, request,
+
     output logic ready
 );
     if (CYCLES <= 1) begin : single_cycle

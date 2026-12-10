@@ -2,6 +2,7 @@
 module gprod2 (
     input  logic [15:0] rs1,
     input  logic [15:0] rs2,
+
     output logic [31:0] result
 );
     logic signed [7:0] rs1_x, rs1_y, rs2_x, rs2_y;

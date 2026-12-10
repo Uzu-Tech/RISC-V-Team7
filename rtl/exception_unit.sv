@@ -4,6 +4,7 @@ module exception_unit (
     input  logic        valid,
     input  logic        illegal,
     input  logic        overflow,
+
     output logic        fault,
     output logic [31:0] mcause
 );

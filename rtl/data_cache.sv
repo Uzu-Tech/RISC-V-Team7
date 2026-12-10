@@ -4,34 +4,33 @@ module data_cache #(
     parameter bit WRITE_BACK = 0,
     parameter bit LINE_LINK = 0
 ) (
-    input  logic        clk,
-    input  logic        rst,
-
-    input logic flush,
-    output logic flush_done,
-    input logic [127:0] incoming_line,
-    output logic [127:0] outgoing_line,
+    input  logic         clk,
+    input  logic         rst,
+    input  logic         flush,
+    input  logic [127:0] incoming_line,
 
     // Handle one instruction from the Memory stage at a time. Advance when done is high.
-    input  logic        load_req,
-    input  logic [31:0] load_addr,
-    input  logic [2:0]  load_bytes,
-    output logic        load_done,
-    output logic [31:0] load_data,
+    input  logic         load_req,
+    input  logic [31:0]  load_addr,
+    input  logic [2:0]   load_bytes,
+    input  logic         store_req,
+    input  logic [31:0]  store_addr,
+    input  logic [3:0]   store_byte_enable,
+    input  logic [31:0]  store_data,
 
-    input  logic        store_req,
-    input  logic [31:0] store_addr,
-    input  logic [3:0]  store_byte_enable,
-    input  logic [31:0] store_data,
-    output logic        store_done,
+    input  logic         mem_read_ready,
+    input  logic         mem_write_ready,
+    input  logic [31:0]  mem_read_data,
 
-    output logic [31:0] load_hits, load_misses, store_hits, store_misses,
-    input  logic        mem_read_ready,
-    output logic        mem_read, mem_write,
-    input  logic        mem_write_ready,
-    output logic [31:0] mem_write_data,
-    output logic [31:0] mem_addr,
-    input  logic [31:0] mem_read_data
+    output logic         flush_done,
+    output logic [127:0] outgoing_line,
+    output logic         load_done,
+    output logic [31:0]  load_data,
+    output logic         store_done,
+    output logic [31:0]  load_hits, load_misses, store_hits, store_misses,
+    output logic         mem_read, mem_write,
+    output logic [31:0]  mem_write_data,
+    output logic [31:0]  mem_addr
 );
     // Each set holds two lines. Each line holds 16 bytes.
     logic [15:0][7:0] data [0:127][0:1];

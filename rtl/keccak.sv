@@ -7,6 +7,7 @@ module keccak
     input  keccak_op_t   op,
     input  logic [31:0]  index,
     input  logic [31:0]  write_word,
+
     output logic [31:0]  read_word,
     output logic         stall
 );

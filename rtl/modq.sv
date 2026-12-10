@@ -1,6 +1,7 @@
 module modq (
     input  logic signed [15:0] a,
     input  logic signed [15:0] b,
+
     output logic signed [15:0] result
 );
     localparam logic signed [31:0] Q    = 32'sd3329;

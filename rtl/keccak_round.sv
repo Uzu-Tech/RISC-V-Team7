@@ -1,6 +1,7 @@
 module keccak_round (
     input  logic [63:0] state [0:24],
     input  logic [4:0]  round_index,
+
     output logic [63:0] next_state [0:24]
 );
     // FIPS 202 rotation amounts in row order

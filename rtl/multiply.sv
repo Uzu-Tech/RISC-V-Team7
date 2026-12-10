@@ -4,6 +4,7 @@ module multiply
     input  logic [2:0]  funct3,
     input  logic [31:0] a,
     input  logic [31:0] b,
+
     output logic [31:0] result
 );
     logic signed [32:0] lhs, rhs;

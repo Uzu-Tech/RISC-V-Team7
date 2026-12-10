@@ -3,16 +3,17 @@ module line_cache #(
     parameter int SETS = 512,
     parameter int LOOKUP_CYCLES = 12
 ) (
-    input logic clk, rst, request, write_line, flush,
-    input logic [31:0] addr,
-    input logic [127:0] write_data,
-    output logic ready, flush_done, read_hit,
+    input  logic         clk, rst, request, write_line, flush,
+    input  logic [31:0]  addr,
+    input  logic [127:0] write_data,
+    input  logic         lower_ready,
+    input  logic [127:0] lower_result,
+
+    output logic         ready, flush_done, read_hit,
     output logic [127:0] read_data,
-    output logic lower_request, lower_write,
-    output logic [31:0] lower_addr,
-    output logic [127:0] lower_data,
-    input logic lower_ready,
-    input logic [127:0] lower_result
+    output logic         lower_request, lower_write,
+    output logic [31:0]  lower_addr,
+    output logic [127:0] lower_data
 );
     localparam int INDEX = $clog2(SETS);
     typedef enum logic [2:0] {

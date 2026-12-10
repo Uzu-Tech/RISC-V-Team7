@@ -6,6 +6,7 @@ module bca_accumulator (
     input  logic               rst,
     input  logic               pair_valid,
     input  logic signed [15:0] wedge,
+
     output logic signed [47:0] wedge_sum,
     output logic        [31:0] pair_count
 );
