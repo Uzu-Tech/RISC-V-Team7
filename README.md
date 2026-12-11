@@ -20,15 +20,16 @@ programs and evaluation: see [Where to find our work](#where-to-find-our-work).
 - **5-stage pipelined CPU** with forwarding, load-use stalls and branch flushes. Passes the given
   tests, our F1 program and the reference pdf program.
 - **The full RV32I base instruction set,** except `FENCE`, `ECALL` and `EBREAK`, **and the full M
-  extension** (multiply, divide and remainder).
+  extension** (multiply, divide and remainder). A divide takes 33 cycles and holds the pipeline
+  until it finishes.
 - **Data cache:** a write-back hierarchy with 4 KiB L1, 16 KiB L2 and 64 KiB L3 by default.
   Each level uses two ways per set and LRU replacement.
 - **Branch prediction:** you choose the predictor at build time from not-taken,
   backward-taken/forward-not-taken, bimodal and gshare. Every predictor has a return address stack.
 - **Exception handling:** an illegal instruction is skipped and its cause is recorded in `mcause`,
   which `csrr rd, mcause` reads.
-- **Post-quantum extension:** the M extension above, a modular multiplier for ML-KEM (`modmulq`) and
-  Keccak state instructions. A divide takes 33 cycles and holds the pipeline until it finishes.
+- **Post-quantum encryption support:** custom instructions for modular multiplication (`modmulq`)
+  and Keccak speed up the ML-KEM-512 key exchange that establishes a shared key for encryption.
 - **Geometric algebra and matrix extension:** `gprod2` (2D geometric product) and `matvec2`
   (2×2 matrix times vector).
 
@@ -53,7 +54,7 @@ evaluation than `main` has. Our other branches were only used to merge work into
 | Branch | What it holds |
 |---|---|
 | `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
-| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s ML-KEM-512 extension for the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
+| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s hardware for speeding up post-quantum key exchange on the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
 | `extension-geometric-algebra` | `gprod2` and `bca_accumulator`, with their testbench. |
 | `matrix-extension` | `matvec2` and the financial data it was evaluated on. |
 
@@ -191,7 +192,7 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 | Data cache | | Principal | | |
 | Branch prediction | Principal | | | |
 | Exception handling | | | Principal | |
-| Post-quantum extension, M extension | | | | Principal |
+| Post-quantum encryption support, M extension | | | | Principal |
 | Geometric algebra extension (`gprod2`, `bca_accumulator`) | | | Principal | |
 | Matrix extension (`matvec2`) | | | | Principal |
 | Merging the extensions into `main` | Principal | | | |
