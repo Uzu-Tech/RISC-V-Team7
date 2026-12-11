@@ -185,42 +185,18 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 
 ## AI usage declaration
 
-Each member declares their own use of AI below. Our personal statements give more detail.
+Each member declares their own use of AI in their personal statement.
 
-**Kobi:** I used an AI coding assistant for:
-- learning new concepts, such as how branch predictors work, and SystemVerilog patterns;
-- boilerplate in the test framework, and the CMake and Make build;
-- reviewing my own drafts;
-- porting the extension branches onto the restructured pipeline in `main`;
-- drafting documentation and benchmark tables.
+**Kobi:** my declaration is the [Use of AI](statements/kobi_uzu.md#use-of-ai) section of my
+personal statement.
 
-I reviewed and understood everything it produced, and I made the design decisions myself.
+**Pranav:** my declaration is in two sections of my personal statement: [AI Assistance Declaration](statements/Pranav-Personal-Contribution%20README.md#ai-assistance-declaration) and [Use of AI tools](statements/Pranav-Personal-Contribution%20README.md#use-of-ai-tools).
 
-**Pranav:** I used generative AI for:
-- getting a working CMake setup on macOS, when my CMake files kept failing;
-- researching the geometric product formulation;
-- brainstorming tests for my SystemVerilog.
+**Ankit:** my declaration is the [Use of AI](statements/ankit_gupta.md#use-of-ai) section of my
+personal statement.
 
-I verified its output, and I implemented the extension in code myself.
-
-**Ankit:** I used an AI coding assistant for the following tasks.
-
-- Learning how cache replacement, write policies and store forwarding work.
-- Breaking my design into smaller steps and drafting checklists of what each part needed to do, which I added as comments in the code.
-- Helping write and debug parts of the cache RTL, tests and benchmark code.
-- Formatting my SystemVerilog and C++ code to make it easier to read.
-- Reviewing documentation drafts and formatting benchmark results.
-
-I made the system design decisions and decided what to change at each iteration. I reviewed the suggested code and made sure I understood what every line did.
-
-**Ivan:** I used AI for these tasks.
-
-- AI helped me understand PQClean’s C code.
-- AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
-- I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
-- AI helped write the assembly loops in `vector_products.S` and the C++ test harness in
-  `vector_products.cpp`.
-- AI helped me format my statement and check it covered what the brief asked for.
+**Ivan:** my declaration is the [AI use](statements/IVAN_CONTRIBUTIONS.md#ai-use) section of my
+personal statement.
 
 ## Repository layout
 
