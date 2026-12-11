@@ -1,12 +1,10 @@
 # RISC-V Team 7: Single-Cycle RV32I CPU
 
-This branch holds our first CPU, the single-cycle version. It implements the full RV32I base set, apart from FENCE, ECALL/EBREAK and CSR. The project overview, pipelined and cache branches, personal statements and AI usage declaration are on the [`main` branch](../../tree/main).
+This branch holds our first CPU, the single-cycle version. It implements the full RV32I base set, apart from FENCE, ECALL/EBREAK and CSR. The project overview, pipelined and cache branches, personal statements and AI usage declaration are on the [`main` branch](https://github.com/Uzu-Tech/RISC-V-Team7/tree/main).
 
 | Test | Result |
 |---|---|
-| Provided tests `tb/asm` (`make verify`) | All 5 tests pass ([full results](tb/test_out.log)) |
-| Reference PDF program on Vbuddy (`make pdf`) | <!-- TODO: link to evidence --> |
-| F1 starting lights on Vbuddy (`make f1`) | <!-- TODO: link to evidence --> |
+| Given tests `tb/asm` (`make verify`) | All 5 tests pass |
 | Our own tests (`make test`) | All 44 tests pass ([full results](verification/test_results.log)). |
 
 ## Quick start
@@ -15,7 +13,7 @@ Everything runs through `make`, which drives CMake. It works on Linux, macOS and
 
 ```text
 make deps                  one-off: install dependencies (apt-get or Homebrew)
-make verify                provided tests (tb/doit.sh)
+make verify                given tests (tb/doit.sh)
 make test [TEST=top]       our tests, or a single module's
 make check                 make test, then make verify
 make f1 [F1_HZ=4000]       F1 starting lights on the Vbuddy (default 830 Hz)
@@ -57,40 +55,23 @@ Branches take a different route at the end: `branch_unit` compares `rs1` and `rs
 - **Shared types.** Enums and `instruction_t` live in `rtl/types.sv`, so every module decodes fields the same way.
 - **Program loading.** The memories load `program.hex` / `data.hex` for `tb/doit.sh`, or `+PROGRAM=` / `+DATA=` in our own builds.
 
-## Evidence
-
-### Provided tests
-
-<!-- TODO: gtest summary from tb/results/verify.log + link -->
-
-### Reference program (PDF)
-
-<!-- TODO: one Vbuddy screenshot per DIST (gaussian / noisy / triangle). Say whether pdf.s was modified, and that sine.mem is not in tb/reference. -->
-
-### F1 starting lights
+## F1 starting lights
 
 At the default `F1_HZ = 830`, the lights come on about one second apart, then stay on for a pseudo-random time of up to about five seconds. `a0[7:0]` drives the light bar and the 7-segment display.
 
-<!-- TODO: video link (tb/f1/) + one line on how the random delay is generated -->
+## Our tests
 
-### Our own tests
-
-<!-- TODO: one or two lines on module-level vs CPU-level coverage. Link tb/results/unit_tests.log. -->
 Full details are in [`verification/README.md`](verification/README.md).
 
 ## Repository layout
 
 ```text
 rtl/            the CPU (top.sv is the top module). Authorship is in rtl/README.md
-tb/             provided tests, reference program, F1 program, evidence and results
+tb/             given tests, reference program and F1 program
 verification/   our own tests
 include/        C++ simulation helpers shared by the tests and the Vbuddy runner
 vbuddy/         Vbuddy driver and vbuddy_cpu.cpp
 ```
-
-## Team
-
-<!-- TODO: names + one-line role each, linking to personal statements on main -->
 
 ## Dependencies
 

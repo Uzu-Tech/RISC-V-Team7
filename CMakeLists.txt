@@ -63,7 +63,7 @@ endfunction()
 # (and must not clash with inline programs from Program::build_program()).
 #   verification/asm, verification/c   our test programs
 #   tb/f1/f1.S                         F1 program (`make f1`, also tested in verification/tests/top)
-#   tb/reference/pdf.s                 lecturers' reference program (`make pdf`)
+#   tb/reference/pdf.s                 the given reference program (`make pdf`)
 set(PROGRAM_DIR "${CMAKE_BINARY_DIR}/programs")
 file(GLOB ALL_PROGRAM_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/verification/asm/*.S"
