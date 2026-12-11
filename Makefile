@@ -6,7 +6,7 @@
 #   make test-exceptions                     show the exception causes recorded by the CPU
 #   (programs are compiled to build/programs/ automatically by anything that needs them)
 #
-# Lecturers' verification tests (tb/, via their tb/doit.sh script)
+# Given verification tests (tb/, via the given tb/doit.sh script)
 #   make verify                              run every test in tb/tests (tb/asm/1_addi_bne.s .. 5_pdf.s)
 #   make verify VERIFY_TESTS=tb/tests/verify.cpp   run specific testbench files
 #   make check                               make test + make verify
@@ -28,7 +28,7 @@
 BUILD   ?= build
 TEST    ?=
 
-# Lecturers' flow
+# Given verification flow
 VERIFY_TESTS ?=
 
 # Benchmarks
@@ -57,14 +57,14 @@ test-exceptions:
 	verilator --binary --timing -Wfuture-IMPLICITSTATIC -Wno-IMPLICITSTATIC -Irtl -y rtl --top-module exception_tb --Mdir "$(BUILD)/exceptions" rtl/top.sv verification/exception_tb.sv
 	"$(BUILD)/exceptions/Vexception_tb"
 
-# Runs the lecturers' script exactly as they will: it verilates rtl/top.sv with
+# Runs the given script unchanged: it verilates rtl/top.sv with
 # tb/tests/verify.cpp and leaves waveforms, hex and disassembly in tb/test_out/<test>/.
 # doit.sh always exits 0, so the gtest summary is checked to make failures fail make.
 verify:
 	@cd tb && ./doit.sh $(abspath $(VERIFY_TESTS)) 2>&1 | tee test_out.log
 	@if grep -q '^\[  FAILED  \]' tb/test_out.log || ! grep -q '^\[  PASSED  \]' tb/test_out.log; then \
 		echo "verify: FAILED (see tb/test_out.log)" >&2; exit 1; \
-	else echo "verify: all lecturer tests passed"; fi
+	else echo "verify: all given tests passed"; fi
 
 check: test verify
 
