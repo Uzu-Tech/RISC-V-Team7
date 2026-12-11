@@ -1,191 +1,99 @@
-# RISC-V-Team7
+# Post-quantum extension
 
-## Quick start
+I extended the team’s pipelined RISC-V CPU with RV32M arithmetic and custom
+instructions for ML-KEM-512. The benchmark in
+[verification/pqc/mlkem](verification/pqc/mlkem) runs key generation,
+encapsulation and decapsulation with deterministic inputs, then checks that
+both sides derived the same 32-byte shared secret.
 
-Everything runs through `make`, which drives CMake. It works on Linux, macOS
-and Windows WSL.
+## What I achieved
 
-```sh
-make deps      # one-off: install dependencies with apt-get or Homebrew
-make verify    # run the provided verification tests (tb/asm) with tb/doit.sh
-make f1        # run our F1 starting-lights program on the Vbuddy
-make pdf       # run the reference PDF program on the Vbuddy
-make check     # run our own tests and the provided verification tests
-```
+- [RV32M multiplication](rtl/multiply.sv) and [division](rtl/divide.sv).
+  The multiplier supports low- and high-word products. The iterative divider
+  supports signed and unsigned quotient and remainder instructions and stalls
+  the pipeline until the result is ready.
+- [`MODMULQ`](rtl/modq.sv) multiplies two signed 16-bit coefficients and
+  applies Montgomery reduction modulo 3329. The benchmark first uses it in
+  the polynomial products for matrix-vector multiplication, then in the
+  forward and inverse number-theoretic transforms (NTTs).
+- The [Keccak unit](rtl/keccak.sv) accelerates the permutation underlying
+  SHA-3 and SHAKE. The benchmarked interface loads and reads back all 50
+  words of state for each permutation and issues one instruction per round.
+  The separate `mlkem_keccak` build keeps the sponge state in hardware
+  across the rounds and issues one `KPERM` instruction for all 24 rounds.
+- The PQC runtime loads separate instruction and data images so ML-KEM can
+  use constant tables and initialised variables in the simulator.
 
-## Commands
+## Where to find my work
 
-```text
-Provided verification tests (tb/)
-  make verify                                run tb/doit.sh: every test in tb/tests/verify.cpp
-  make verify VERIFY_TESTS=tb/tests/verify.cpp   run specific testbench files
+| What | Where |
+|---|---|
+| ML-KEM-512 exchange and hardware wrappers | [verification/pqc/mlkem](verification/pqc/mlkem) |
+| Standalone verification | [Verification](#verification) |
+| Saved cycle counts and benchmark reports | [Performance](#performance) |
+| Design decisions and contribution history | [My personal statement on main](https://github.com/Uzu-Tech/RISC-V-Team7/blob/main/statements/IVAN_CONTRIBUTIONS.md) |
 
-Programs on the Vbuddy
-  make f1                                    F1 starting lights (tb/f1/f1.S)
-  make f1 F1_HZ=4000                         ... with a faster simulated clock (default 830 Hz)
-  make pdf                                   reference program tb/reference/pdf.s on gaussian data
-  make pdf DIST=noisy                        ... on tb/reference/<DIST>.mem (gaussian, noisy, triangle)
+## Building and running
 
-Our tests (verification/)
-  make  /  make test                         build and run every testbench
-  make test TEST=top                         build and run one module's testbench
+From the repository root, with CMake 3.20+, Verilator 5, GoogleTest, a native
+C++ compiler and a bare-metal RISC-V GCC toolchain installed, run the targets below. The simulator runs locally without a Vbuddy.
 
-Other
-  make check                                 make test, then make verify
-  make clean                                 delete build/ and the tb/doit.sh output
-```
+| Command | What it does |
+|---|---|
+| `make pqc-test` | Build and run the standalone extension tests. |
+| `make pqc` | Run both benchmark series. |
+| `make pqc-rv32im` | Run RV32IM and write `build/pqc-rv32im/results.md`. |
+| `make pqc-rv32i` | Run RV32I and write `build/pqc-rv32i/results.md`. |
 
-`BUILD=path` changes the build directory (default `build/`).
+Use `BUILD=path` to choose a different build root. The default is `build/`.
 
-## Reproducing the ML-KEM benchmarks
+## Verification
 
-Run `make bench` for the RV32IM series. The baseline uses the CPU’s standard multiply
-instruction. The next three builds add modular multiplication in polynomial products,
-reuse it in both NTTs, and run the Keccak rounds in hardware. [Saved RV32IM report](bench/mlkem_rv32im_results.md)
+Run `make pqc-test` to build and run all 17 standalone module tests.
+CTest prints the test names and reports any failures.
 
-Use a separate build directory to run the original RV32I series:
+| Test source | Tests | Coverage |
+|---|---:|---|
+| [Keccak](verification/tests/keccak/keccak.cpp) | 6 | Checks all 25 lanes against reference vectors, both halves of each lane, invalid commands and indices, permutation stall timing, reset mid-permutation, and absorb and clear. |
+| [Modular multiplication](verification/tests/modq/modq.cpp) | 4 | Checks an NTT twiddle factor, boundary and full-width coefficients, and random products against the PQClean C reference. |
+| [Multiplier](verification/tests/multiply/multiply.cpp) | 2 | Checks low- and high-word products for signed and unsigned operands using boundary and random inputs. |
+| [Divider](verification/tests/divide/divide.cpp) | 5 | Checks signed and unsigned quotients and remainders, overflow, division by zero, requests while busy, and reset. |
 
-```sh
-cmake -S . -B build/rv32i -DRISCV_BENCH_ARCH=rv32i
-make bench BUILD=build/rv32i BENCH_RESULTS=build/rv32i/results.md
-```
+Run `make check` for the full repository test suite and the supplied verification tests.
 
-That series starts with software multiplication and adds a fifth build that uses the
-hardware multiplier for compression and Barrett reduction. [Saved RV32I report](bench/mlkem_results.md)
+## Performance
 
-Both saved reports use the original Keccak interface, which transfers the full state
-and issues one hardware instruction per round. The `mlkem_keccak` build uses the newer
-interface that keeps the state in hardware and runs all 24 rounds with `KPERM`.
+These are simulated CPU cycles for a full ML-KEM-512 exchange, measured from
+reset to `_halt`. Each row adds to the preceding configuration. The RV32IM
+baseline already uses the standard hardware multiplier. The RV32I baseline
+uses software multiplication.
 
-## Provided verification tests (`tb/`)
+| ML-KEM configuration | RV32IM cycles | RV32I cycles |
+|---|---:|---:|
+| Baseline | 3,775,225 | 9,299,418 |
+| Add `MODMULQ` to polynomial products | 3,556,345 | 6,976,182 |
+| Extend `MODMULQ` to both NTTs | 3,277,819 | 3,687,748 |
+| Add hardware Keccak, one instruction per round | 1,306,004 | 1,715,933 |
+| Add hardware multiply in compression and Barrett reduction | — | 1,334,237 |
 
-`make verify` runs the lecturers' `tb/doit.sh` script unchanged. It verilates
-`rtl/top.sv` with `tb/tests/verify.cpp`, assembles each program in `tb/asm`,
-and checks the value of `a0` after running it. The make target also fails if
-any test fails, since `doit.sh` itself always exits successfully.
+The saved reports include retired instructions, CPI, branch prediction and
+load-use stalls. [RV32IM report](bench/mlkem_rv32im_results.md) · [RV32I report](bench/mlkem_results.md)
 
-- Test log: `tb/test_out.log`
-- Per-test waveform, hex and disassembly: `tb/test_out/<test>/`
-
-The script relies on the following, which the RTL provides:
-
-- `top` has the ports `clk`, `rst`, `trigger` and `a0`. `trigger` is unused
-  because the F1 sequence starts automatically.
-- `instr_mem` loads `program.hex`, and `data_mem` loads `data.hex` at
-  `0x10000`, both from the working directory.
-- The RTL is lint-clean under `verilator -Wall`. The script treats warnings as
-  errors.
-
-## Running on the Vbuddy
-
-Copy `vbuddy.cfg.example` to `vbuddy.cfg` in the repo root and put your
-Vbuddy's serial port (for example `/dev/ttyUSB0`) on the first line. Press
-Ctrl+C to stop a run.
-
-- **`make f1`** runs `tb/f1/f1.S`. Bits 7:0 of `a0` drive the light bar and
-  the 7-segment display. The simulation is paced to `F1_HZ` cycles per second
-  so the light timing can be seen. The Vbuddy flag button drives the CPU's
-  `trigger` input.
-  At 830 Hz, the lights come on about one second apart, with a pseudo-random
-  all-on hold of up to about five seconds. The terminal logs the elapsed
-  milliseconds and simulated CPU cycles for each change, the LED mask in
-  `a0`, the random state in `s1`, and the delay loop count in `t5`.
-- **`make pdf`** runs `tb/reference/pdf.s` with `tb/reference/<DIST>.mem`
-  loaded at `0x10000`. The PDF is built at full speed. Each bin the display
-  loop loads into `a0` is then plotted, as the reference document asks.
-
-Both use `vbuddy/vbuddy_cpu.cpp`, which is built as `build/vbuddy_cpu`.
+The runner also prints the tables in the terminal. Look for the `ml-kem` rows.
+A successful exchange shows `a0 = 0xB6909F9C` and status `ok`. The `+keccak`
+row runs `mlkem_keccak_rounds`. The runner builds `mlkem_keccak` alongside it,
+and the full-permutation instruction has separate verification coverage.
 
 ## Repository layout
 
-```text
-rtl/                 the CPU (top.sv is the top module)
-tb/                  submission folder: provided tests (asm/, tests/, doit.sh), reference
-                     program and data (reference/), and our F1 program (f1/f1.S)
-verification/        our own tests
-  asm/, c/           test programs, compiled to build/programs/<name>/
-  runtime/           start-up and halt code linked into those programs
-  tests/<module>/    GoogleTest testbench for each RTL module
-include/             C++ simulation helpers shared by the tests and the Vbuddy runner
-  simulator.hpp      clocked Verilator simulation with optional FST waveform
-  cpu.hpp            CpuSim, reset(), CpuView (PC, registers, instruction memory)
-  program.hpp        find, build and look up labels in compiled programs
-  riscv.hpp          register names
-vbuddy/              Vbuddy driver and vbuddy_cpu.cpp (make f1 / make pdf)
-```
+| Path | Extension contents |
+|---|---|
+| [rtl/](rtl) | RV32M arithmetic, modular multiplication, Keccak, and pipeline wiring. |
+| [verification/pqc/](verification/pqc) | ML-KEM-512 and the `fib_table` data-loading test program. |
+| [verification/runtime/](verification/runtime) | PQC startup code and linker script for separate instruction and data images. |
+| [verification/tests/](verification/tests) | Standalone module tests and CPU integration tests. |
+| [bench/](bench) | Simulator benchmark runner and saved reports. |
 
-Nothing in `include/` depends on GoogleTest. The test-only parts, such as the
-`CpuTestbench` fixture and the `EXPECT_REG` macros, live in
-`verification/tests/top/cpu_testbench.hpp`.
-
-## Our tests (`verification/`)
-
-Each folder `verification/tests/<module>/` is verilated with `<module>` as the
-top module and built as the target `<module>_test`. Every GoogleTest case is
-registered with CTest as `<module>.<Suite>.<Test>`, so you can also filter
-directly, e.g. `ctest --test-dir build -R top.`. Waveforms are written to
-`build/waves/<module>/`.
-
-Each RTL module is verilated once, into the library `<module>_model`. The
-`top_test` testbench and `vbuddy_cpu` both link the same `top_model`.
-
-### Testing a program on the CPU
-
-These sources are compiled to `build/programs/<name>/<name>.{elf,hex,dis}`:
-
-- every `verification/asm/*.S` and `verification/c/*.c` file
-- `tb/f1/f1.S` and `tb/reference/pdf.s`
-
-In CMake builds, `instr_mem` loads the file given by the `+PROGRAM=<file>`
-plusarg, so one test binary can run any program:
-
-```cpp
-TEST_F(CpuTestbench, RecursiveFibonacci) {
-    load_cpu("fibonacci");   // verification/c/fibonacci.c
-    run_until_halt();
-    EXPECT_REG("a0", 55);
-}
-```
-
-To add one, drop a new `.S`/`.c` file in `verification/asm` or
-`verification/c`, add a `TEST_F` under `verification/tests/top/`, and run
-`make test TEST=top`. Program names must be unique across all of these
-folders.
-
-Outside of tests, the same helpers drive the CPU directly:
-
-```cpp
-CpuSim sim({.program = Program::program_path("pdf"), .data = "tb/reference/gaussian.mem"});
-reset(sim);
-while (CpuView(sim.get()).pc() != Program::symbol_address("pdf", "display")) sim.tick();
-```
-
-`+PROGRAM=` and `+DATA=` only work in CMake builds, which define
-`USE_PLUSARGS`. `tb/doit.sh` builds without it because Verilator aborts on
-`$value$plusargs` when the C++ testbench never calls `commandArgs()`.
-
-## Dependencies
-
-You need:
-
-- CMake ≥ 3.20
-- Verilator 5
-- GoogleTest
-- a RISC-V GCC toolchain: `riscv64-unknown-elf-*` on Debian/Ubuntu or
-  `riscv64-elf-*` on Homebrew (either is detected)
-
-`tb/doit.sh` uses `riscv64-unknown-elf-*` by name.
-
-Build the testbenches with a native C++ compiler. CMake finds the RISC-V
-cross-compiler separately for the programs. If the build cache points at the
-cross-compiler, configure a fresh build directory:
-
-```sh
-CXX=g++ make BUILD=build/native-tests
-```
-
-If your package manager supplies Verilator 4, install Verilator 5 and set
-`VERILATOR_ROOT` to the directory containing its `verilator-config.cmake`
-before running CMake. For an extracted package, pass
-`-DVERILATOR_BIN=/path/to/verilator_bin` on the initial CMake configure if
-the binary is outside the default search paths.
+Generated programs are under `build/pqc-<architecture>/programs/<name>/`.
+Use `<name>.dis` to inspect the compiled code and `<name>_data.hex` to
+inspect the constant and initialised data image.
