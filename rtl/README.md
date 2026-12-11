@@ -34,7 +34,7 @@ contributed part of it.
 | Module | What it does | Principal | Helped |
 |---|---|---|---|
 | `pcreg.sv` | Program counter register. | Ivan | |
-| `instr_mem.sv` | Instruction memory (64 KiB from `0xBFC00000`). | Pranav | Ankit |
+| `instr_mem.sv` | Instruction memory (64 KiB from `0xBFC00000`). | Ankit | |
 | `control_unit.sv` | Decodes an instruction into its control signals, and flags illegal ones. | Pranav | Kobi |
 | `sign_extend.sv` | Builds the immediate for each instruction format. | Pranav | |
 | `regfile.sv` | 32 registers; `a0` is also a top-level output. | Kobi | Ankit |

@@ -161,7 +161,7 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 | Register file | Principal | Helped | | |
 | Control unit, sign extension | Helped | | Principal | |
 | Full RV32I instruction set | | | Principal | |
-| Instruction memory | | Helped | Principal | |
+| Instruction memory | | Principal | | |
 | Data memory, load/store unit | | Principal | | |
 | Program counter | | | | Principal |
 | Single-cycle CPU integration | Principal (module interfaces) | | | Principal (complete `top.sv` wiring) |
