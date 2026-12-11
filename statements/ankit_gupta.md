@@ -35,6 +35,8 @@ I ran the same programs with uncached RAM, L1, L1 + L2 and L1 + L2 + L3. The run
 2. **Check the timing model first.** Time a single RAM read and write before comparing complete programs. That would have caught my one-cycle write mistake early.
 3. **Commit each working step.** Give the store queue, forwarding and write back their own commits, each with the tests that show what changed.
 
+4. **Test more cache designs.** If I had more time, I would try different line sizes and numbers of ways per set. I would also compare least recently used (LRU) with least frequently used (LFU), which evicts the line accessed fewest times. I would run the same benchmarks for each design and compare hit rates and total cycles.
+
 ## Use of AI
 
 - **Learning cache concepts.** I used AI to understand cache replacement, write policies and store forwarding before implementing them.
