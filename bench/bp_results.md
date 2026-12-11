@@ -40,7 +40,7 @@ CPI lost to mispredicts: each one flushes two wrong-path instructions. Lower is 
 | fibonacci | 0.046 | 0.046 | 0.046 | 0.018 |
 | **Average** | **0.153** | **0.099** | **0.067** | **0.027** |
 
-## Check: lecturers' programs
+## Check: given programs
 
 Branch accuracy on the F1 lights (tb/f1/f1.S) and the reference pdf program
 (tb/reference/pdf.s), to make sure a predictor also does well on them. Not part of the
