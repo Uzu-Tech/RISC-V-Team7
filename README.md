@@ -44,17 +44,17 @@ evaluation than `main` has. Our other branches were only used to merge work into
 
 | Branch | What it holds |
 |---|---|
-| `single-cycle-CPU` | The single-cycle CPU, with unit tests for the ALU, branch unit, control unit and data memory. |
-| `pipelined-cpu` | The first pipelined CPU, before the pipeline was restructured, with unit tests for the forwarding and hazard units. |
-| `pipeline_cache` | The data cache, with Ankit's cache benchmarks. |
-| `branch-prediction` | Branch prediction and the restructured pipeline: stage structs and one generic pipeline register. `main` was built from it, and its README explains each predictor. |
+| [single-cycle-CPU](https://github.com/Uzu-Tech/RISC-V-Team7/tree/single-cycle-CPU) | The single-cycle CPU, with unit tests for the ALU, branch unit, control unit, sign extension, instruction and data memory, and load/store unit. |
+| [pipelined-cpu](https://github.com/Uzu-Tech/RISC-V-Team7/tree/pipelined-cpu) | The first pipelined CPU, before the pipeline was restructured, with unit tests for the forwarding and hazard units. |
+| [pipeline_cache](https://github.com/Uzu-Tech/RISC-V-Team7/tree/pipeline_cache) | The data cache, with its benchmarks. |
+| [branch-prediction](https://github.com/Uzu-Tech/RISC-V-Team7/tree/branch-prediction) | Branch prediction and the restructured pipeline: stage structs and one generic pipeline register. `main` was built from it, and its README explains each predictor. |
 
 **Extensions**
 
 | Branch | What it holds |
 |---|---|
-| `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
-| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s hardware for speeding up post-quantum key exchange on the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
+| [exception-handling](https://github.com/Uzu-Tech/RISC-V-Team7/tree/exception-handling) | Exception handling and its testbench (`make test-exceptions`). It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
+| [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Hardware for speeding up post-quantum key exchange on the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
 | [vector-products](https://github.com/Uzu-Tech/RISC-V-Team7/tree/vector-products) | The single-cycle CPU integration of `gprod2` and `matvec2`. Run `make benchmark` on that branch to compare their cycle counts for the same dot and wedge products. |
 
 `gprod2` and `matvec2` use the custom-0 opcode on `vector-products` and custom-2 on `main`, where
@@ -86,25 +86,6 @@ make
 ```
 
 The tests run without a Vbuddy attached. A successful run ends with `100% tests passed`.
-
-### If CMake cannot find Threads
-
-Configuring with the bare-metal RISC-V C++ compiler produced this error on Ubuntu.
-
-```text
-CMake Error at /usr/share/cmake-3.22/Modules/FindPackageHandleStandardArgs.cmake:230 (message):
-  Could NOT find Threads (missing: Threads_FOUND)
-```
-
-CMake checks for the simulator's thread support using the C++ compiler cached in the build
-directory. If it selected `riscv64-unknown-elf-g++` or `riscv64-elf-g++`, use the host
-compiler in a fresh build directory. From the repository root, run
-
-```sh
-CXX=/usr/bin/c++ make BUILD=build/host
-```
-
-Use `BUILD=build/host` on subsequent Make commands to reuse that configuration.
 
 ### Other commands
 
@@ -232,15 +213,13 @@ I verified its output, and I implemented the extension in code myself.
 
 I made the system design decisions and decided what to change at each iteration. I reviewed the suggested code and made sure I understood what every line did.
 
-**Ivan**
+**Ivan:** I used AI for these tasks.
 
 - AI helped me understand PQClean’s C code.
 - AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
 - I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
-- I led the vector-product benchmark with help from Pranav. I compared `GPROD2` and `MATVEC2` with
-  prepacked operands and with two packed vectors to measure the cost of building the matrix.
-  I used AI to help write the assembly loops in `vector_products.S` and the C++ test harness in
-  `vector_products.cpp`, which checks the results and counts simulated cycles.
+- AI helped write the assembly loops in `vector_products.S` and the C++ test harness in
+  `vector_products.cpp`.
 - AI helped me format my statement and check it covered what the brief asked for.
 
 ## Repository layout

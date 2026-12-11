@@ -3,16 +3,16 @@
 [----------] Global test environment set-up.
 [----------] 5 tests from CpuTestbench
 [ RUN      ] CpuTestbench.TestAddiBne
-[       OK ] CpuTestbench.TestAddiBne (273 ms)
+[       OK ] CpuTestbench.TestAddiBne (374 ms)
 [ RUN      ] CpuTestbench.TestLiAdd
-[       OK ] CpuTestbench.TestLiAdd (127 ms)
+[       OK ] CpuTestbench.TestLiAdd (309 ms)
 [ RUN      ] CpuTestbench.TestLbuSb
-[       OK ] CpuTestbench.TestLbuSb (128 ms)
+[       OK ] CpuTestbench.TestLbuSb (252 ms)
 [ RUN      ] CpuTestbench.TestJalRet
-[       OK ] CpuTestbench.TestJalRet (119 ms)
+[       OK ] CpuTestbench.TestJalRet (172 ms)
 [ RUN      ] CpuTestbench.TestPdf
-[       OK ] CpuTestbench.TestPdf (11728 ms)
-[----------] 5 tests from CpuTestbench (12378 ms total)
+[       OK ] CpuTestbench.TestPdf (12417 ms)
+[----------] 5 tests from CpuTestbench (13527 ms total)
 [----------] Global test environment tear-down
-[==========] 5 tests from 1 test suite ran. (12378 ms total)
+[==========] 5 tests from 1 test suite ran. (13527 ms total)
 [  PASSED  ] 5 tests.

@@ -201,8 +201,6 @@ The seventh test ran a compiled C program, `nested_calls_array.c`, and checked t
 - AI helped me understand PQClean’s C code.
 - AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
 - I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
-- I led the vector-product benchmark with help from Pranav. I compared `GPROD2` and `MATVEC2` with
-  prepacked operands and with two packed vectors to measure the cost of building the matrix.
-  I used AI to help write the assembly loops in `vector_products.S` and the C++ test harness in
-  `vector_products.cpp`, which checks the results and counts simulated cycles.
+- AI helped write the assembly loops in `vector_products.S` and the C++ test harness in
+  `vector_products.cpp`.
 - AI helped me format my statement and check it covered what the brief asked for.

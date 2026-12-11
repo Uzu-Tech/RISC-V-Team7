@@ -7,6 +7,13 @@ instructions. `top.sv` is the top module.
 For each module, **Principal** names who did most of the work, and **Helped** names anyone who
 contributed part of it.
 
+## Coding style
+
+- **Types end in `_t`.** This applies to every struct and enum, for example `decode_data_t`
+  and `alu_ctrl_t`.
+- **Inputs, then outputs.** A module's port list gives its inputs first, then a blank line,
+  then its outputs.
+
 ## Pipeline
 
 | Module | What it does | Principal | Helped |

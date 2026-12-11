@@ -1,11 +1,11 @@
 Internal ctest changing into directory: build
 Test project build
       Start  1: top.CpuIntegration.StoreLoadAndUseOnConsecutiveInstructions
- 1/13 Test  #1: top.CpuIntegration.StoreLoadAndUseOnConsecutiveInstructions .................   Passed    0.02 sec
+ 1/13 Test  #1: top.CpuIntegration.StoreLoadAndUseOnConsecutiveInstructions .................   Passed    0.03 sec
       Start  2: top.CpuIntegration.BranchesSelectWhichStoresExecute
- 2/13 Test  #2: top.CpuIntegration.BranchesSelectWhichStoresExecute .........................   Passed    0.03 sec
+ 2/13 Test  #2: top.CpuIntegration.BranchesSelectWhichStoresExecute .........................   Passed    0.05 sec
       Start  3: top.CpuIntegration.EncodesSampleDeltasAndStoresStatusBytes
- 3/13 Test  #3: top.CpuIntegration.EncodesSampleDeltasAndStoresStatusBytes ..................   Passed    0.02 sec
+ 3/13 Test  #3: top.CpuIntegration.EncodesSampleDeltasAndStoresStatusBytes ..................   Passed    0.04 sec
       Start  4: top.CpuIntegration.JumpsRedirectThePcAndWriteLinkAddresses
  4/13 Test  #4: top.CpuIntegration.JumpsRedirectThePcAndWriteLinkAddresses ..................   Passed    0.02 sec
       Start  5: top.CpuIntegration.ResetRestartsTheF1Lights
@@ -13,20 +13,20 @@ Test project build
       Start  6: top.CpuIntegration.F1LightsRunThroughACompleteSequence
  6/13 Test  #6: top.CpuIntegration.F1LightsRunThroughACompleteSequence ......................   Passed    0.70 sec
       Start  7: top.CpuIntegration.MultipliesAndDividesFollowRv32m
- 7/13 Test  #7: top.CpuIntegration.MultipliesAndDividesFollowRv32m ..........................   Passed    0.04 sec
+ 7/13 Test  #7: top.CpuIntegration.MultipliesAndDividesFollowRv32m ..........................   Passed    0.03 sec
       Start  8: top.CpuIntegration.DividesForwardAndWaitForMemory
- 8/13 Test  #8: top.CpuIntegration.DividesForwardAndWaitForMemory ...........................   Passed    0.05 sec
+ 8/13 Test  #8: top.CpuIntegration.DividesForwardAndWaitForMemory ...........................   Passed    0.04 sec
       Start  9: top.CpuIntegration.RecursiveFibonacciRestoresTheStack
- 9/13 Test  #9: top.CpuIntegration.RecursiveFibonacciRestoresTheStack .......................   Passed    0.40 sec
+ 9/13 Test  #9: top.CpuIntegration.RecursiveFibonacciRestoresTheStack .......................   Passed    0.24 sec
       Start 10: top.GivenPrograms.F1LightsComeOnInOrderThenGoOff
-10/13 Test #10: top.GivenPrograms.F1LightsComeOnInOrderThenGoOff ............................   Passed    0.15 sec
+10/13 Test #10: top.GivenPrograms.F1LightsComeOnInOrderThenGoOff ............................   Passed    0.09 sec
       Start 11: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"gaussian"
-11/13 Test #11: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"gaussian" ...   Passed    1.47 sec
+11/13 Test #11: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"gaussian" ...   Passed    1.31 sec
       Start 12: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"noisy"
-12/13 Test #12: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"noisy" ......   Passed    2.64 sec
+12/13 Test #12: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"noisy" ......   Passed    2.50 sec
       Start 13: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"triangle"
-13/13 Test #13: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"triangle" ...   Passed    3.62 sec
+13/13 Test #13: top.Distributions/PdfProgram.DisplaysEveryBinOfTheDistribution/"triangle" ...   Passed    3.64 sec
 
 100% tests passed, 0 tests failed out of 13
 
-Total Test time (real) =   9.31 sec
+Total Test time (real) =   8.85 sec
