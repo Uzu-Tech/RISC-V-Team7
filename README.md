@@ -1,49 +1,73 @@
-# RISC-V-Team7
+# RISC-V-Team7 matrix extension
 
-## Stock-return benchmark on the single-cycle CPU
+This branch adds two custom instructions to the single-cycle RV32I CPU.
+`GPROD2` computes the geometric product of two 2D vectors. `MATVEC2` multiplies
+a 2×2 matrix by a vector.
 
-Two R-type instructions share the `custom-0` opcode (`0x0b`) and require `funct7=0`.
-`GPROD2` (`funct3=0`) reads two signed byte vectors. `MATVEC2` (`funct3=1`)
-reads a row-major 2×2 signed byte matrix and a two-component signed byte vector.
-Components are packed from the least significant byte upward. Both instructions
-write two signed 16-bit lanes to one register, with the first result in the low lane.
+## Run the benchmark
 
-Each day supplies one vector of SP and FTSE returns. For consecutive vectors
-`a=(ax,ay)` and `b=(bx,by)`, the low lane holds `ax*bx + ay*by` and the high lane
-holds `ax*by - ay*bx`. The equivalent matrix has rows `[ax, ay]` and `[-ay, ax]`.
-The workbook contains 536 observations from 5 January 2009 to 22 February 2011.
-Scaling by 1000 and rounding ties to even produced 535 adjacent pairs with
-zero components clipped to the agreed range of −127 to 127.
-[UCI dataset, O. Akbilgic, CC BY 4.0](https://doi.org/10.24432/C54P4J)
+```sh
+make benchmark
+```
 
-### CPU results
+Run this from the repository root with the [build dependencies](#build) installed.
+It uses `build/vector-products` by default and prints simulated cycles and
+output mismatches for both tests. Use `BUILD=path` to select another build directory.
 
-All 535 stored output words matched the independent integer reference on every run.
-For the first pair, both instructions produced `0xFF9F000C` (dot 12, wedge −97).
+| Inputs to the loop | `GPROD2` cycles/pair | `MATVEC2` cycles/pair |
+|---|---:|---:|
+| Each instruction gets prepacked operands | 7 | 7 |
+| Both instructions start from two packed vectors | 7 | 14 |
 
-| Implementation | Prepacked compute cycles/pair | Prepacked loop cycles | Daily-stream loop cycles | Daily cycles/pair | Speedup vs scalar, daily stream |
-|---|---:|---:|---:|---:|---:|
-| Scalar RV32I | 117.26 | 65,946 | 65,946 | 123.26 | 1.00× |
-| GPROD2 | 1 | 3,745 | 3,745 | 7 | 17.61× |
-| MATVEC2 | 1 | 3,745 | 7,490 | 14 | 8.80× |
+Both instructions matched all eight hand-calculated cases in both tests. The
+cases cover parallel and perpendicular vectors, swapped operands, zero, and
+signed boundary values.
 
-Every prepacked pair occupies two words. Python supplies the matrix in the
-MATVEC2 run. The daily-stream runs all use the same 536 packed vectors in RAM,
-one word per day. MATVEC2 constructs its matrix with seven extra RV32I instructions
-per pair. That accounts for the entire 3,745-cycle gap between the custom instructions.
-The scalar baseline uses four signed shift-and-add software multiplications per pair.
-Its cycle count depends on the input values and this implementation.
+## Why the results differ
 
-The harness counts simulated rising clock edges from the first input load
-through the last loop branch. The six shared instructions per pair are two loads,
-one output store, two pointer updates and one branch. The compute column measures
-the interval between the loads and the store. Each instruction retires in one
-cycle on this core, so each loop-cycle total also gives its retired-instruction
-count. Workbook I/O, quantization, RAM preloading, startup, and the halt loop are
-outside the interval. The stress test also checks 81 signed boundary cases and
-100,000 seeded random pairs against the reference on both custom instructions.
+For vectors `a=(ax, ay)` and `b=(bx, by)`, `GPROD2` returns the dot product
+`ax*bx + ay*by` and the wedge product `ax*by - ay*bx`. `MATVEC2` gives the same
+two values when it multiplies the matrix with rows `[ax, ay]` and `[-ay, ax]`
+by `b`. That gives the benchmark two ways to compute the same result. The
+vectors use coordinates from −127 to 127 so `-ay` fits in a signed byte and
+both results fit in signed 16-bit lanes.
 
-### Standalone synthesis
+With prepacked operands, both loops do the same work per pair. Two loads, a
+custom instruction, a store, two pointer updates, and a branch take seven cycles
+on this CPU. When each pair starts with two vectors, the matrix loop spends
+seven more RV32I instructions packing its first operand. `GPROD2` uses half
+the loop cycles in that case. If a matrix is already available or can be packed
+once and reused, that per-pair packing cost goes away.
+
+The test counts rising clock edges from the first input load through the final
+loop branch. It checks every word stored to memory, and starts counting after
+input setup and loop selection. [Assembly loops](testbench/asm/vector_products.S) · [C++ test](testbench/tests/top/vector_products.cpp)
+
+## Instruction encoding
+
+Both instructions are R-type with opcode `custom-0` (`0x0b`) and `funct7=0`.
+Operands are packed from the least significant byte upward.
+
+| Instruction | `funct3` | `rs1` | `rs2` | `rd` low / high 16 bits |
+|---|---:|---|---|---|
+| `GPROD2` | `0` | Signed byte vector | Signed byte vector | Dot / wedge |
+| `MATVEC2` | `1` | Row-major signed byte matrix | Signed byte vector | First row result / second row result |
+
+## Extension RTL contributions
+
+| RTL | Contributors on this branch | Role |
+|---|---|---|
+| [`gprod2.sv`](rtl/gprod2.sv) | Pranav Sharma | Geometric product arithmetic |
+| [`matvec2.sv`](rtl/matvec2.sv) | Ivan | Matrix–vector arithmetic |
+| [`bca_accumulator.sv`](rtl/bca_accumulator.sv) | Pranav Sharma | Standalone wedge sum and pair counter |
+
+Ivan added the custom instruction decode in [`control_unit.sv`](rtl/control_unit.sv),
+the opcode and result selections in [`types.sv`](rtl/types.sv), and the wiring
+for both instructions in [`top.sv`](rtl/top.sv). He also exposed
+[`data_mem.sv`](rtl/data_mem.sv) to Verilator so the benchmark can preload its
+operands. [Geometric product commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/ee67f988ace99e74bf4340edce6d22a93bb3af25) · [Matrix and CPU integration commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/437259a776e3ffc8d585aa3740cb06c7ee2a970e) · [Accumulator commit](https://github.com/Uzu-Tech/RISC-V-Team7/commit/ebed9fd45faa3b0418caff0b1091042f2fa15a65)
+
+## Standalone synthesis
 
 | Unit | Generic combinational cells | Registers | Longest mapped path (logic levels) |
 |---|---:|---:|---:|
@@ -54,21 +78,9 @@ Yosys 0.9 and Berkeley ABC mapped both standalone units to the same generic gate
 set. MATVEC2 used 8.3% fewer cells in this flow. Physical area, power and clock
 frequency require a target technology and timing constraints.
 
-### Reproduce
-
-With the build dependencies below, run these commands from the repository root.
-The benchmark target prints the measured instruction counts, cycle counts and
-mismatches for all six runs.
-
-```sh
-python3 data/prepare.py
-make benchmark
-make test
-```
-
-The [assembly loops](testbench/asm/stock_features.S) and
-[CPU benchmark](testbench/tests/top/stock_features.cpp) define the measurement.
-The following commands reproduce the standalone synthesis with Yosys and Berkeley ABC on the path.
+Run this command with Yosys and Berkeley ABC on the path to reproduce the
+standalone synthesis. These are gate counts for the standalone units. The
+benchmark above measures how many CPU cycles each assembly loop takes.
 
 ```sh
 for unit in gprod2 matvec2; do
@@ -78,74 +90,48 @@ done
 
 ## Build
 
-Everything runs through `make`, which drives CMake. It works on Linux, macOS
-and Windows WSL.
+The build needs CMake 3.20 or later, a native C++ compiler, Verilator 5,
+GoogleTest, and a RISC-V GCC toolchain. CMake detects `riscv64-unknown-elf-*`
+and `riscv64-elf-*` for compiling programs that run on the simulated CPU.
 
 ```sh
-make deps      # one-off: install dependencies with apt-get or Homebrew
-make           # compile the program, build and run every testbench
+make deps            # Install dependencies with apt-get or Homebrew
+make test            # Build and run all tests
+make test TEST=top   # Run the CPU tests, including the benchmark cases
+make compile         # Build the RISC-V test programs
 ```
 
-Other commands:
-
-```text
-make test                                   build and run every testbench
-make test TEST=top                          build and run one module's testbench
-make compile                                compile the program only
-make compile PROGRAM=testbench/c/return_5.c compile a different .c or .S program
-make clean                                  delete the build directory
-```
-
-`PROGRAM` defaults to `testbench/asm/program.S` and is remembered until you
-pass a different one. `BUILD=path` changes the build directory (default
-`build/`).
-
-Dependencies: CMake ≥ 3.20, Verilator 5, GoogleTest, and a RISC-V GCC
-toolchain (`riscv64-unknown-elf-*` on Debian/Ubuntu, `riscv64-elf-*` on
-Homebrew — either is detected).
-
-Build the testbenches with a native C++ compiler. CMake finds the RISC-V
-cross-compiler separately for the firmware. If the build cache points at the
-cross-compiler, configure a fresh build directory:
+The regular test build uses `build/`. If a CMake cache already points at a
+cross-compiler, use a fresh directory for the native build.
 
 ```sh
-CXX=g++ make BUILD=build/native-tests
+CXX=g++ make test BUILD=build/native-tests
 ```
 
-If your package manager supplies Verilator 4, install Verilator 5 and set
-`VERILATOR_ROOT` to the directory containing its `verilator-config.cmake`
-before running CMake. For an extracted package, pass
-`-DVERILATOR_BIN=/path/to/verilator_bin` on the initial CMake configure if
-the binary is outside the default search paths.
+For Verilator 5 installed outside the normal search paths, configure the
+benchmark build once with the paths to its CMake package and binary.
 
-### Outputs
-
-- `rtl/program.hex` — instruction memory image loaded by `instr_mem` with `$readmemh`
-- `testbench/<program>.dis` — disassembly of the compiled program
-- `build/compile_commands.json` — compile database for clangd
-
-### Tests
-
-Each `testbench/tests/<module>_tb.cpp` is verilated with `<module>` as the top
-module and built as the target `<module>_test`. Every GoogleTest case is
-registered with CTest as `<module>.<Suite>.<Test>`, so you can also filter
-directly, e.g. `ctest --test-dir build -R top.`.
+```sh
+cmake -S . -B build/vector-products \
+  -Dverilator_DIR=/path/to/share/verilator \
+  -DVERILATOR_BIN=/path/to/bin/verilator_bin
+make benchmark
+```
 
 ### Testing a program on the CPU
 
-Every `testbench/asm/*.S` and `testbench/c/*.c` file is compiled to
-`build/programs/<name>.hex`. `instr_mem` loads the file named by the
-`+PROGRAM=<file>` plusarg (falling back to `rtl/program.hex`), so one test
-binary can run any program:
+CMake builds the assembly and C sources under `testbench/asm/` and `testbench/c/`.
+Each program's ELF, hex image, and disassembly go in
+`<build>/programs/<name>/`. The simulator passes the hex path to `instr_mem`
+using `+PROGRAM=<file>`.
+
+Add the program and a test in `testbench/tests/top/`, then run `make test TEST=top`.
+`load_cpu` selects the program by its filename without the extension.
 
 ```cpp
-TEST_F(CpuTestbench, AddiNegativeImmediate) {
-    auto& sim = load("addi_basic");   // testbench/asm/addi_basic.S
-    sim.run(10, [](std::size_t) {});
-    EXPECT_EQ(sim->a0, 3u);
+TEST_F(CpuTestbench, ReturnsFive) {
+    load_cpu("return_5");
+    run_until_halt();
+    EXPECT_REG("a0", 5);
 }
 ```
-
-To add one: drop a new `.S`/`.c` file in `testbench/asm` or `testbench/c`
-(names must be unique across both), add a `TEST_F` in
-`testbench/tests/top_tb.cpp`, and run `make test TEST=top`.

@@ -1,0 +1,44 @@
+%Warning-IMPLICITSTATIC: /home/ivanion/Documents/repos/RISC-V-Team7/rtl/instr_mem.sv:21:16: Variable's lifetime implicitly set to static (IEEE 1800-2023 6.21)
+                                                                                          : ... The initializer value will only be set once
+                                                                                          : ... Suggest use 'static' before variable declaration'
+   21 |         string program_file = "program.hex";
+      |                ^~~~~~~~~~~~
+                         /home/ivanion/Documents/repos/RISC-V-Team7/rtl/fetch.sv:27:1: ... note: In file included from 'fetch.sv'
+                         /home/ivanion/Documents/repos/RISC-V-Team7/rtl/top.sv:41:1: ... note: In file included from 'top.sv'
+                         ... For warning description see https://verilator.org/warn/IMPLICITSTATIC?v=5.054
+                         ... Use "/* verilator lint_off IMPLICITSTATIC */" and lint_on around source to disable this message.
+%Warning-IMPLICITSTATIC: /home/ivanion/Documents/repos/RISC-V-Team7/rtl/data_mem.sv:16:16: Variable's lifetime implicitly set to static (IEEE 1800-2023 6.21)
+                                                                                         : ... The initializer value will only be set once
+                                                                                         : ... Suggest use 'static' before variable declaration'
+   16 |         string data_file = "data.hex";
+      |                ^~~~~~~~~
+                         /home/ivanion/Documents/repos/RISC-V-Team7/rtl/memory.sv:15:1: ... note: In file included from 'memory.sv'
+                         /home/ivanion/Documents/repos/RISC-V-Team7/rtl/top.sv:105:1: ... note: In file included from 'top.sv'
+%Error: Exiting due to 2 warning(s)
+ccache g++  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -Os  -c -o verify.o /home/ivanion/Documents/repos/RISC-V-Team7/tb/tests/verify.cpp
+ccache g++ -Os  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -c -o verilated.o /home/ivanion/tools/verilator5/share/verilator/include/verilated.cpp
+ccache g++ -Os  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -c -o verilated_dpi.o /home/ivanion/tools/verilator5/share/verilator/include/verilated_dpi.cpp
+ccache g++ -Os  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -c -o verilated_vcd_c.o /home/ivanion/tools/verilator5/share/verilator/include/verilated_vcd_c.cpp
+ccache g++ -Os  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -c -o verilated_threads.o /home/ivanion/tools/verilator5/share/verilator/include/verilated_threads.cpp
+python3 /home/ivanion/tools/verilator5/share/verilator/bin/verilator_includer -DVL_INCLUDE_OPT=include Vdut.cpp Vdut___024root__0.cpp Vdut__Dpi.cpp Vdut__Trace__0.cpp Vdut__ConstPool__0__Slow.cpp Vdut___024root__Slow.cpp Vdut___024root__0__Slow.cpp Vdut__Syms__Slow.cpp Vdut__Trace__0__Slow.cpp Vdut__TraceDecls__0__Slow.cpp > Vdut__ALL.cpp
+ccache g++ -Os  -I.  -MMD -I/home/ivanion/tools/verilator5/share/verilator/include -I/home/ivanion/tools/verilator5/share/verilator/include/vltstd -DVERILATOR=1 -DVM_COVERAGE=0 -DVM_SC=0 -DVM_TIMING=0 -DVM_TRACE=1 -DVM_TRACE_FST=0 -DVM_TRACE_VCD=1 -DVM_TRACE_SAIF=0 -DVM_VPI=0 -faligned-new -fcf-protection=none -Wno-bool-operation -Wno-int-in-bool-context -Wno-shadow -Wno-sign-compare -Wno-subobject-linkage -Wno-tautological-compare -Wno-uninitialized -Wno-unused-but-set-parameter -Wno-unused-but-set-variable -Wno-unused-parameter -Wno-unused-variable  -DVM_PREFIX_INCLUDE="<Vdut.h>" -DVM_PREFIX_INCLUDE_DPI="<Vdut__Dpi.h>"     -c -o Vdut__ALL.o Vdut__ALL.cpp
+g++    verify.o verilated.o verilated_dpi.o verilated_vcd_c.o verilated_threads.o Vdut__ALL.a   -lgtest -lgtest_main -lpthread  -pthread -lpthread -latomic   -o Vdut
+rm Vdut__ALL.verilator_deplist.tmp
+[==========] Running 5 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 5 tests from CpuTestbench
+[ RUN      ] CpuTestbench.TestAddiBne
+[       OK ] CpuTestbench.TestAddiBne (71 ms)
+[ RUN      ] CpuTestbench.TestLiAdd
+[       OK ] CpuTestbench.TestLiAdd (72 ms)
+[ RUN      ] CpuTestbench.TestLbuSb
+[       OK ] CpuTestbench.TestLbuSb (77 ms)
+[ RUN      ] CpuTestbench.TestJalRet
+[       OK ] CpuTestbench.TestJalRet (80 ms)
+[ RUN      ] CpuTestbench.TestPdf
+[       OK ] CpuTestbench.TestPdf (3129 ms)
+[----------] 5 tests from CpuTestbench (3431 ms total)
+
+[----------] Global test environment tear-down
+[==========] 5 tests from 1 test suite ran. (3431 ms total)
+[  PASSED  ] 5 tests.

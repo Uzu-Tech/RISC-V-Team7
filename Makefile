@@ -2,13 +2,13 @@
 #
 #   make                                     compile the program, build and run all tests
 #   make test TEST=top                       build and run one module's testbench
+#   make benchmark                           compare GPROD2 and MATVEC2
 #   make compile                             compile every program in testbench/asm and testbench/c
-#   make compile PROGRAM=testbench/c/return_5.c   also choose the default program (rtl/program.hex)
 #   make deps                                install dependencies (apt-get or Homebrew)
 #   make clean                               delete the build directory
 #
-# PROGRAM is remembered by CMake until you pass a different one.
-
+# Use a separate benchmark build unless the caller selected a build directory.
+benchmark_build := $(or $(BUILD),build/vector-products)
 BUILD   ?= build
 TEST    ?=
 
@@ -28,9 +28,10 @@ test: configure
 	+cmake --build "$(BUILD)" --target $(if $(TEST),$(TEST)_test,tests)
 	ctest --test-dir "$(BUILD)" --output-on-failure $(if $(TEST),-R '^$(TEST)\.')
 
-benchmark: configure
-	+cmake --build "$(BUILD)" --target top_test
-	ctest --test-dir "$(BUILD)" --verbose -R '^top\.StockFeatures\.IstanbulReturns$$'
+benchmark:
+	cmake -S . -B "$(benchmark_build)"
+	+cmake --build "$(benchmark_build)" --target top_test
+	ctest --test-dir "$(benchmark_build)" --verbose --no-tests=error -R '^top\.VectorProducts\.'
 
 deps:
 ifneq ($(shell command -v apt-get),)

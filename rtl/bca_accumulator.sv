@@ -1,4 +1,4 @@
-// One window, one ordered asset pair (i, j), one lag. Supply the signed high
+// One window, one ordered component pair (i, j), one lag. Supply the signed high
 // lane of GPROD2(x_t, x_{t+lag}) once per pair, on a rising clock edge.
 // B[i,j] = wedge_sum / (2 * pair_count) in quantized units when count > 0.
 module bca_accumulator (
