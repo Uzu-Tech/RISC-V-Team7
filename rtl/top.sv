@@ -1,11 +1,10 @@
-/* verilator lint_off UNUSEDSIGNAL */  // trigger: the F1 program starts its sequence automatically
+/* verilator lint_off UNUSEDSIGNAL */  // trigger is unused
 `include "types.sv"
 
 module top
     import types::*;
 #(
-    // Branch predictor in Fetch, by name (see branch_predictor.sv). The CMake build sets it
-    // with `make ... BP=<name>`; the tb/doit.sh flow uses this default.
+    // Branch predictor by name (see branch_predictor.sv), set with `make ... BP=<name>`.
     parameter string BP_TYPE = "not_taken",
 
     // Data cache (see memory.sv). The default is a three-level write-back cache.
@@ -19,7 +18,7 @@ module top
 ) (
     input  logic        clk,
     input  logic        rst,
-    input  logic        trigger,    // Not used: the F1 program starts its sequence automatically
+    input  logic        trigger,    // Unused: the F1 program starts by itself
     input  logic        flush,      // Write dirty cache lines back to memory (write-back only)
 
     output logic [31:0] a0,
@@ -82,8 +81,7 @@ module top
         .a0           (a0)
     );
 
-    // While Execute is held, Write Back keeps draining, so its result would no longer be
-    // forwarded when Execute resumes. Save it into the held instruction instead.
+    // Write Back drains while Execute is held: save its result, or the forward is lost.
     decode_data_t id_ex_d;
     always_comb begin
         id_ex_d = decoded_data_D;

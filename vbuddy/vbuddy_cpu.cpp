@@ -90,9 +90,7 @@ int run_f1(double clock_hz) {
 int run_pdf(const std::string& data) {
     constexpr std::size_t MAX_BUILD_CYCLES = 10'000'000;
 
-    // a0 holds a bin value once `LBU a0, base_pdf(a1)`, the first instruction of _loop3, has
-    // retired. The CPU is pipelined, so CpuRunner follows instructions as they retire rather
-    // than watching the fetch PC.
+    // a0 holds a bin once `LBU a0, base_pdf(a1)`, the first instruction of _loop3, retires.
     CpuRunner cpu("pdf", {.data = data});
     const std::uint32_t lbu_pc = cpu.label_pc("_loop3");
 

@@ -8,7 +8,7 @@ module alu
     output logic [31:0] ALU_out
 );
 
-    logic [4:0] shamt; // bottom 5 bits are the actual shift amount in RV32I
+    logic [4:0] shamt;
     assign shamt = ALU_op2[4:0];
 
     always_comb begin

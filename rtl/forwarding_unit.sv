@@ -10,8 +10,7 @@ module forwarding_unit
     output logic [31:0]     rs1_value,
     output logic [31:0]     rs2_value
 );
-    // Pick the newest value of one source register. Unused sources are left as read:
-    // nothing looks at their value.
+    // Newest value of one source register (unused sources are left as read).
     function automatic logic [31:0] forward(src_reg_t src);
         if (!src.used)                       return src.value;
         if (writes_reg(wb_data_M, src.addr)) return wb_data_M.value;

@@ -1,10 +1,6 @@
 /* verilator lint_off UNUSEDSIGNAL */  // update_data: the not-taken predictor never trains
-// Predicts the next fetch PC. JALs always jump (their target is known from the encoding);
-// conditional branches ask the direction predictor named by BP_TYPE.
-//
-// To add a predictor: write bp_<name>.sv with the same ports as bp_not_taken, add a case
-// below, and add <name> to BP_KINDS in CMakeLists.txt so `make ... BP=<name>` and
-// `make bench-bp` know about it.
+// Predicts the next fetch PC: JALs always jump, branches ask the BP_TYPE predictor.
+// To add one: bp_<name>.sv with bp_not_taken's ports, a case below, and BP_KINDS in CMakeLists.txt.
 module branch_predictor
     import types::*;
 #(
@@ -35,8 +31,7 @@ module branch_predictor
         .target    (target)
     );
 
-    // Push / pop only once per instruction, when Fetch moves past it: not again while a stall
-    // holds it, and not for the instruction a redirect is throwing away.
+    // Push / pop once per instruction: not while stalled, nor for one a redirect discards.
     assign advance = !stall && !redirect.valid;
 
     stack u_ras (

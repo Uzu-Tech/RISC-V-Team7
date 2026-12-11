@@ -12,7 +12,7 @@ public:
     Vbuddy(SwitchMode switch_mode = SwitchMode::TOGGLE, std::uint8_t init_lights = 0);
     ~Vbuddy();
 
-    // Only one Vbuddy so can't be copied
+    // One Vbuddy: not copyable
     Vbuddy(const Vbuddy&) = delete; 
     Vbuddy& operator=(const Vbuddy&) = delete;
 

@@ -1,6 +1,5 @@
 /* verilator lint_off UNUSEDSIGNAL */  // writes_reg only reads rd and reg_write
-// Guarded so top.sv can `include it: the tb/doit.sh flow only passes top.sv
-// and finds modules with -y, which cannot locate packages on its own.
+// Guarded so top.sv can `include it: -y in the tb/doit.sh flow cannot find packages.
 `ifndef TYPES_SV
 `define TYPES_SV
 
@@ -145,8 +144,7 @@ package types;
 
     // ----- Branch prediction -----
 
-    // Predictor-specific state saved with each prediction (e.g. the counter index used),
-    // carried down the pipeline and handed back with the outcome.
+    // Predictor state saved with each prediction, handed back with the outcome.
     localparam int BP_META_W = 64;
 
     // What the predictor guessed for one instruction.
@@ -213,9 +211,8 @@ package types;
 
     // ----- Pipeline register contents -----
 
-    // Every pipeline register carries `valid`: 1 for a real instruction, 0 for a bubble
-    // (reset, flush or stall). Writes are gated by it, and the testbenches use it to see
-    // which instructions retire. A cleared register is a bubble: all of its enums are 0.
+    // `valid` is 0 for a bubble (reset, flush or stall) and gates every write.
+    // A cleared register is a bubble: all of its enums are 0.
 
     // IF/ID
     typedef struct packed {

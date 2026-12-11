@@ -1,7 +1,6 @@
 #pragma once
 
-// GoogleTest fixture for whole-CPU tests. The simulation helpers it builds on
-// (CpuView, reset, Program::*) live in include/ so the Vbuddy runner can use them too.
+// GoogleTest fixture for whole-CPU tests, built on the shared helpers in include/.
 
 #include <cstddef>
 #include <cstdint>
@@ -34,8 +33,7 @@ inline std::string current_test_trace_path() {
     return std::string(WAVES_DIR "/") + info->test_suite_name() + "." + info->name() + ".fst";
 }
 
-// The running and retire tracking is CpuRunner (include/cpu.hpp, shared with bench/ and vbuddy/);
-// this fixture adds GoogleTest failure messages and register assertions on top.
+// CpuRunner (include/cpu.hpp) plus GoogleTest failure messages and register assertions.
 class CpuTestbench : public ::testing::Test {
 protected:
     static constexpr size_t MAX_CYCLES = 10'000;
@@ -77,9 +75,8 @@ protected:
                           << hex32(retired_pc()) << ", fetch pc = " << hex32(cpu().pc());
     }
 
-    // Run until every instruction before `label` has retired and the instruction at `label` is
-    // next to retire (returns at once if it already is). Registers then hold the values the
-    // program has on reaching the label. Use with ASSERT_TRUE: run_to_label("next_light").
+    // Run until the instruction at `label` is next to retire (at once if it already is), so
+    // registers hold the program's values there. Use with ASSERT_TRUE: run_to_label("next_light").
     ::testing::AssertionResult run_to_label(const std::string& label, std::size_t max_cycles = MAX_CYCLES) {
         if (runner_->run_to_label(label, max_cycles)) return ::testing::AssertionSuccess();
         return ::testing::AssertionFailure() << "Did not reach " << label << " at " << hex32(label_pc(label))

@@ -5,15 +5,8 @@
 //   bench_bp  [results.md]       one CPU per predictor     (`make bench-bp` writes bench/bp_results.md)
 //   bench_opt [results.md]       one CPU per optimisation  (`make bench-opt` writes bench/opt_results.md)
 //
-// All are built from this file: the CPU models each one holds come from its generated
-// bench_models.hpp (see add_bench in CMakeLists.txt). bench_cpu reports every counter;
-// bench_bp (BENCH_COMPARE) reports only the branch prediction metrics, side by side;
-// bench_opt (BENCH_STEPS) reports the CPI after each optimisation (OPT_STEPS in CMakeLists.txt).
-//
-// Separate from the tests in verification/: nothing here passes or fails on timing, but a
-// benchmark whose a0 does not match its expected result is marked, so a broken run is not
-// reported as real numbers. To add a benchmark, put the program in bench/programs/ (or use an
-// existing one) and add a row to BENCHMARKS.
+// Each binary's CPU models come from its generated bench_models.hpp (add_bench in CMakeLists.txt).
+// Nothing fails on timing, but a wrong a0 is marked. To add a benchmark, add a row to BENCHMARKS.
 
 #include <cstdint>
 #include <ctime>
@@ -38,8 +31,7 @@ struct Benchmark {
     unsigned stop_count;                       // to retire for the stop_count-th time
     std::optional<std::uint32_t> expected_a0;  // checked at the stop point, if given
     std::string description;
-    bool check_only = false;                   // a given program (f1, pdf): `make bench-bp` reports
-                                               // it on its own, outside the comparison and its average
+    bool check_only = false;                   // a given program: kept out of comparisons and averages
 };
 
 // _halt is the halt loop appended to every program (verification/runtime/halt.S).
@@ -100,7 +92,6 @@ std::string now() {
     return buf;
 }
 
-// Markdown, so the file can be linked from the README and still reads well in a terminal.
 // Every benchmark's results on one CPU model (a predictor, or an optimisation step).
 struct ModelRun {
     std::string name;
@@ -141,11 +132,8 @@ std::string report(const ModelRun& run) {
     return out.str();
 }
 
-// Predictor comparison: only the branch prediction metrics, one table per metric with a
-// column per predictor. The Average row weights every benchmark equally, so a long run does
-// not outweigh a short one. The given programs (check_only) are reported separately at
-// the end, as a check, and left out of the tables and averages. A run that did not reach its
-// stop point or got the wrong a0 is marked, so its numbers are not taken as real.
+// Predictor comparison: one table per branch metric, a column per predictor. Averages weight
+// every benchmark equally; the given programs (check_only) are listed after, outside them.
 std::string comparison(const std::vector<ModelRun>& runs) {
     struct Measure {
         std::string title, note;
@@ -219,9 +207,8 @@ std::string comparison(const std::vector<ModelRun>& runs) {
     return out.str();
 }
 
-// Optimisation steps: CPI with a column per step, each adding one optimisation to the step
-// before, then the average and the speedup over the first step. Averages weight every benchmark
-// equally and leave out the given programs, which are listed after as a check.
+// Optimisation steps: CPI per step (each adds one optimisation), the average and the speedup
+// over the first step. The given programs are listed after, outside the averages.
 std::string steps(const std::vector<ModelRun>& runs) {
     auto cpi_cell = [](const Result& r) {
         return fixed(r.metrics.cpi, 2) + (r.status == "ok" ? "" : " (" + r.status + ")");

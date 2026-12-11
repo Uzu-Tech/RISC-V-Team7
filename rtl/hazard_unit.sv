@@ -28,8 +28,7 @@ module hazard_unit
                      && decoded_E.wb.result_src == RESULT_MEM
                      && decoded_E.wb.rd != 5'd0;
 
-    // A redirect wins: there is no point stalling an instruction that is being thrown away.
-    // While Memory waits everything behind it is held anyway.
+    // No load-use stall for a discarded instruction, or while Memory already holds everything.
     assign load_use = load_in_ex && decoded_D.valid && !redirect.valid && !memory_wait
                    && (waits_for(decoded_D.rs1, decoded_E.wb.rd)
                     || waits_for(decoded_D.rs2, decoded_E.wb.rd));

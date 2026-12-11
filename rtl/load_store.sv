@@ -10,14 +10,12 @@ module load_store
     output logic [3:0]  byte_enable   // Store: bit i writes mem[addr + i]
 );
     always_comb begin
-        // Loading
         case (ctrl.size)
             BYTE:      load_data = {{24{ctrl.is_signed && read_data[7]}},  read_data[7:0]};
             HALF_WORD: load_data = {{16{ctrl.is_signed && read_data[15]}}, read_data[15:0]};
             default:   load_data = read_data;
         endcase
 
-        // Storing
         case (ctrl.size)
             BYTE:      byte_enable = 4'b0001;
             HALF_WORD: byte_enable = 4'b0011;

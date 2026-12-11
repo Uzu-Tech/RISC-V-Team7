@@ -1,7 +1,6 @@
 /* verilator lint_off UNUSEDSIGNAL */  // funct3 and some funct7 bits are not needed here
-// Recognises jumps, conditional branches, calls and returns in Fetch and computes the
-// PC-relative target of a JAL or branch. Calls and returns follow the RISC-V hint table for
-// JAL / JALR (ra and t0 are link registers).
+// Finds jumps, branches, calls and returns in Fetch, and the JAL / branch target.
+// Calls and returns follow the JAL / JALR hint table (ra and t0 are link registers).
 module branch_decoder
     import types::*;
 (
@@ -23,7 +22,7 @@ module branch_decoder
     assign is_jal  = (instr.opcode == OPCODE_JAL);
     assign is_jalr = (instr.opcode == OPCODE_JALR);
 
-    // Assembly call uses ra to store upper bits so don't mistake it for a ret
+    // A far call (auipc ra; jalr ra, ra) is a call, not a return
     logic is_far_call;
     assign is_far_call = is_jalr && rd_link && (instr.rs1 == instr.rd);
 

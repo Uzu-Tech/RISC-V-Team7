@@ -1,5 +1,4 @@
-// Return address stack. Circular: pushing onto a full stack overwrites the oldest entry, and
-// popping an empty one just gives a wrong prediction that Execute corrects.
+// Circular return address stack: overflow overwrites the oldest entry, underflow mispredicts.
 module stack #(
     parameter int STACK_SIZE = 16                   // must be a power of 2
 ) (

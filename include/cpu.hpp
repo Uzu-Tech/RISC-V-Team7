@@ -1,12 +1,8 @@
 #pragma once
 
-// Helpers for simulating the whole CPU (rtl/top.sv). No GoogleTest dependency, so the
-// testbenches, bench and Vbuddy runner share it.
-//
-// The helpers are templates on the Verilated model class, so one program can hold several CPU
-// models (bench/bench_cpu.cpp builds one per branch predictor). Code built against the usual
-// model (PREFIX Vdut, see add_rtl_model in CMakeLists.txt) uses the aliases at the bottom:
-// CpuSim, CpuView and CpuRunner.
+// Whole-CPU (rtl/top.sv) helpers shared by the testbenches, bench and Vbuddy runner.
+// Templated on the Verilated model so bench can hold several; the usual Vdut model uses
+// the CpuSim, CpuView and CpuRunner aliases at the bottom.
 
 #include <cstdint>
 #include <iomanip>
@@ -62,9 +58,8 @@ public:
     // Fetch PC: the next instruction to be fetched (it may be on a path a branch later discards).
     uint32_t pc() const { return r_.top__DOT__pc; }
 
-    // The instruction in Write Back: when retire_valid() is true it is a real instruction (not a
-    // bubble) and its register write lands on the next clock edge. Flushed instructions never
-    // get this far, so these PCs are exactly the path the program takes.
+    // The instruction in Write Back, retiring on the next edge if retire_valid(). Flushed
+    // instructions never get here, so these PCs follow the program's real path.
     bool retire_valid() const { return r_.top__DOT__retire_valid; }
     uint32_t retire_pc() const { return r_.top__DOT__retire_pc; }
     // True if the instruction at `pc` is in Write Back, retiring on the next tick.
@@ -105,19 +100,15 @@ private:
     const Root& r_;
 };
 
-// Runs a program on the CPU and follows each instruction as it retires (writes its result).
-// The CPU is pipelined: the fetch PC runs ahead of the instruction writing back, and can go
-// down a path a branch later discards, so progress is tracked in Write Back instead.
-// Advance with tick() / step() / run_to_label() rather than sim().tick(), so retired_pc() stays right.
-// Shared by the testbenches (verification/tests/top/cpu_testbench.hpp), bench and Vbuddy runner.
+// Runs a program and follows instructions as they retire: the fetch PC runs ahead and may be
+// on a discarded path. Advance with tick() / step() / run_to_label(), not sim().tick().
 template <typename Model>
 class CpuRunnerOf {
 public:
     using Sim = TestBench::Simulator<Model>;
     using View = CpuViewOf<Model>;
 
-    // Runs build/programs/<program>/ unless config.program gives another hex file (e.g. one from
-    // Program::build_program). Starts held in reset for one cycle.
+    // Runs build/programs/<program>/, or config.program if set. Starts held in reset.
     explicit CpuRunnerOf(std::string program, TestBench::Config config = {})
         : program_(std::move(program)) {
         if (config.program.empty()) config.program = Program::program_path(program_);
@@ -156,9 +147,8 @@ public:
 
     uint32_t label_pc(const std::string& label) const { return Program::symbol_address(program_, label); }
 
-    // Run until the instruction at `label` is next to retire, for the `times`-th time (counting
-    // now if it already is). Every instruction before it has retired, so registers hold the
-    // values the program has on reaching the label. False if max_cycles pass first.
+    // Run until the instruction at `label` is next to retire for the `times`-th time (counting
+    // now), so registers hold the program's values there. False if max_cycles pass first.
     bool run_to_label(const std::string& label, std::size_t max_cycles, unsigned times = 1) {
         const auto target = label_pc(label);
         const auto limit = sim_->cycles() + max_cycles;

@@ -39,9 +39,8 @@ TEST_F(GivenPrograms, F1LightsComeOnInOrderThenGoOff) {
         EXPECT_EQ(changed_at[i] - changed_at[i - 1], step) << "light " << i + 1;
 }
 
-// The pdf program counts each data byte into one of 256 bins until a bin reaches 200, then
-// display loads each bin into a0 in turn. Every bin the CPU displays must match the same
-// count done here in C++.
+// pdf bins each data byte until a bin reaches 200, then display loads each bin into a0.
+// Every bin shown must match the same count done here.
 class PdfProgram : public GivenPrograms, public ::testing::WithParamInterface<std::string> {
 protected:
     static std::array<std::uint32_t, 256> expected_bins(const std::string& mem_file) {
@@ -61,8 +60,7 @@ TEST_P(PdfProgram, DisplaysEveryBinOfTheDistribution) {
     load_given_program("pdf", mem_file);
     ASSERT_TRUE(run_to_label("display", LONG_RUN));
 
-    // display's loop starts with the LBU that loads one bin into a0. Read a0 as it retires:
-    // the CPU is pipelined, so a0 changes a few cycles after the load is fetched.
+    // display's loop starts with the LBU of one bin into a0: read a0 as that LBU retires.
     const auto load_bin = label_pc("_loop3");
     for (std::size_t bin = 0; bin < 255; ++bin) {
         ASSERT_TRUE(run_to_label("_loop3", 100)) << "bin " << bin;

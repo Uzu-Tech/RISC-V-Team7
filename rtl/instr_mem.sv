@@ -15,10 +15,8 @@ module instr_mem
     assign instr = {mem[offset + 3], mem[offset + 2], mem[offset + 1], mem[offset]};
 
     initial begin
-        // Loads "program.hex" from the working directory (tb/doit.sh flow).
-        // CMake builds define USE_PLUSARGS so +PROGRAM=<file> can override it; it is
-        // compiled out otherwise because Verilator aborts on $value$plusargs when the
-        // C++ side never called commandArgs(), as tb/tests/verify.cpp doesn't.
+        // program.hex (tb/doit.sh), or +PROGRAM=<file> in CMake builds. Plusargs sit behind
+        // USE_PLUSARGS: Verilator aborts on them if the C++ never calls commandArgs().
         string program_file = "program.hex";
         
 `ifdef USE_PLUSARGS

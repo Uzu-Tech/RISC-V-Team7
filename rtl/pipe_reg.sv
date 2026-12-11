@@ -1,5 +1,4 @@
-// One pipeline register. Clearing it inserts a bubble: valid = 0 and every enum at its
-// first (do-nothing) value.
+// Pipeline register. Clearing it inserts a bubble: valid = 0, every enum a no-op.
 module pipe_reg #(
     parameter type T = logic
 ) (

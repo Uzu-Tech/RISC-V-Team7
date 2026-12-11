@@ -100,8 +100,7 @@ module data_cache #(
         else                           victim_way = lru_way[set_index];
     end
 
-    // At offset 15, a halfword uses positions 15 and 16. Bit 4 tells us
-    // which line owns each byte. The low four bits select the byte in that line.
+    // Bit 4 of a byte's position picks its line (a halfword at offset 15 spans two), bits 3:0 the byte.
     logic [4:0] position [0:3];
     logic [3:0] lanes_here;
     logic [31:0] first_part;
@@ -150,8 +149,7 @@ module data_cache #(
         end
     end
 
-    // Use the arriving line for both the CPU response and the cache fill.
-    // On the word link, the fourth word completes the line.
+    // The arriving line feeds both the CPU and the fill; on the word link, word 4 completes it.
     always_comb begin
         refill_line = LINE_LINK ? incoming_line : {mem_read_data, refill_data};
         if (WRITE_BACK && request.is_store) begin

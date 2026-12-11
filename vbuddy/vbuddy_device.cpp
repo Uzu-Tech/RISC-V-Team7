@@ -25,7 +25,7 @@ void check_cfg() {
     std::string line;
     if (!std::getline(cfg, line) || line.empty())
         throw std::runtime_error("vbuddy.cfg is empty: put your serial port on the first line");
-    if (cfg.eof())  // getline reached the end of the file, so the line had no newline after it
+    if (cfg.eof())  // the last line has no newline
         throw std::runtime_error("vbuddy.cfg needs a newline after the port name");
 }
 
@@ -42,8 +42,7 @@ Vbuddy::Vbuddy(SwitchMode mode, std::uint8_t init_lights) {
     set_switch_mode(mode);
     lights(init_lights);
 
-    // Ctrl+C asks the simulation loop to stop instead of killing the program,
-    // so the loop can exit normally and this object's destructor closes the Vbuddy.
+    // Ctrl+C asks the loop to stop rather than killing the program, so the destructor closes the Vbuddy.
     stop_flag = 0;
     std::signal(SIGINT, on_interrupt);
 }

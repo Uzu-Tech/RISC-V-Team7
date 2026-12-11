@@ -52,8 +52,8 @@ module execute
         .result (multiply_out)
     );
 
-    // A divide takes 33 cycles (1 to divide by zero) and holds Execute until it is done. If
-    // Memory is still holding Execute then, divide_ready keeps the result until Execute moves on.
+    // A divide holds Execute for 33 cycles (1 to divide by zero). divide_ready keeps the
+    // result while Memory still holds Execute.
     assign is_divide   = decoded_data.ex.muldiv_op inside {FUNCT3_DIV, FUNCT3_DIVU,
                                                            FUNCT3_REM, FUNCT3_REMU};
     assign divide_busy = decoded_data.valid && decoded_data.ex.muldiv && is_divide

@@ -1,6 +1,5 @@
-// One window, one ordered asset pair (i, j), one lag. Supply the signed high
-// lane of GPROD2(x_t, x_{t+lag}) once per pair, on a rising clock edge.
-// B[i,j] = wedge_sum / (2 * pair_count) in quantized units when count > 0.
+// Sums the GPROD2(x_t, x_{t+lag}) high lane for one asset pair (i, j) and lag.
+// B[i,j] = wedge_sum / (2 * pair_count), in quantized units.
 module bca_accumulator (
     input  logic               clk,
     input  logic               rst,
@@ -10,8 +9,7 @@ module bca_accumulator (
     output logic signed [47:0] wedge_sum,
     output logic        [31:0] pair_count
 );
-    // A 48-bit sum fits any signed 16-bit wedge over up to 2^32 - 1 pairs.
-    // Assert synchronous reset before each window, including a change of lag.
+    // 48 bits fit 2^32 - 1 wedges. Reset before each window or change of lag.
     always_ff @(posedge clk) begin
         if (rst) begin
             wedge_sum  <= '0;
