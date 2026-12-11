@@ -55,11 +55,10 @@ evaluation than `main` has. Our other branches were only used to merge work into
 |---|---|
 | `exception-handling` | Exception handling and its tests. It also has a signed overflow exception, which `main` leaves out because RV32I arithmetic wraps on overflow. |
 | [post-quantum-extension](https://github.com/Uzu-Tech/RISC-V-Team7/tree/post-quantum-extension) | Ivan’s hardware for speeding up post-quantum key exchange on the pipelined CPU. It includes Keccak and modular multiplication hardware, the C program for a complete key exchange, standalone and pipeline tests, and cycle counts for each stage of acceleration. |
-| `extension-geometric-algebra` | `gprod2` and `bca_accumulator`, with their testbench. |
-| `matrix-extension` | `matvec2` and the financial data it was evaluated on. |
+| [vector-products](https://github.com/Uzu-Tech/RISC-V-Team7/tree/vector-products) | The single-cycle CPU integration of `gprod2` and `matvec2`. Run `make benchmark` on that branch to compare their cycle counts for the same dot and wedge products. |
 
-On `main`, `gprod2` and `matvec2` use the custom-2 opcode. On `matrix-extension` they used
-custom-0, which `modmulq` also needs.
+`gprod2` and `matvec2` use the custom-0 opcode on `vector-products` and custom-2 on `main`, where
+`modmulq` uses custom-0.
 
 ## Building and running
 
@@ -195,6 +194,7 @@ contributed some of it. [`rtl/README.md`](rtl/README.md) gives the same for each
 | Post-quantum encryption support, M extension | | | | Principal |
 | Geometric algebra extension (`gprod2`, `bca_accumulator`) | | | Principal | |
 | Matrix extension (`matvec2`) | | | | Principal |
+| Vector-product benchmarking (`gprod2` and `matvec2`) | | | Helped | Principal |
 | Merging the extensions into `main` | Principal | | | |
 | Test framework, CMake and Make | Principal | Helped | Helped | Helped |
 | Integration test programs | Helped | | | Principal |
@@ -237,6 +237,10 @@ I made the system design decisions and decided what to change at each iteration.
 - AI helped me understand PQClean’s C code.
 - AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
 - I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
+- I led the vector-product benchmark with help from Pranav. I compared `GPROD2` and `MATVEC2` with
+  prepacked operands and with two packed vectors to measure the cost of building the matrix.
+  I used AI to help write the assembly loops in `vector_products.S` and the C++ test harness in
+  `vector_products.cpp`, which checks the results and counts simulated cycles.
 - AI helped me format my statement and check it covered what the brief asked for.
 
 ## Repository layout

@@ -3,7 +3,7 @@
 I took responsibillity for the core section of the control unit, ALU and sign extension. Having built this in Lab 4 for reduced (2 instructions) I first implemented them for RISC V Instruction Set and then took on the further stretch goal of supporting all RV32I instructions.
 I also further contributed to the forwarding unit in hazard handling as well as exception handling as an extension feature.
 
-On top of this I created my own extension unit evaluating a novel approach to financial analysis, comparing computations of geometric algebra to linear algebra for multivariate financial time-series analysis.
+I also built a geometric algebra extension that computes the dot and wedge products of two packed 2D vectors in one instruction.
 
 I first built the instruction-control and immediate-generation side of the small CPU in Lab 4, then created `control-alu-extension` from the team's `main` branch and developed it into a much wider execution and control system. That became the basis of the further stretch goal to support 37 ordinary RV32I instructions. 
 
@@ -793,7 +793,7 @@ A full privileged trap implementation would still require precise fault-PC captu
 
 ## Background and motivation
 
-My most experimental extension was based on the **geometric algebra**. The motivation for this extension arised out of personal curioisty and exploration into a more useful and novel mathematical technique being applied in machine learning, physics and financial modelling knows as Geometric algebra.
+My most experimental extension was based on **geometric algebra**. I wanted to see how much CPU work a packed custom instruction could save when computing the dot and wedge products of two 2D vectors.
 
 
 For two vectors in two-dimensional Euclidean geometric algebra,
@@ -808,13 +808,9 @@ HAving been fascinated by the supposed speedup Geometric Algebra can provide for
  
 I read [Huthmann *et al.* (2010)](https://doi.org/10.4230/DagSemProc.10281.6), who examined mapping geometric algebra to reconfigurable hardware, and [Sudjianto, Narain and Setiawan's Bivector Component Analysis (2026)](https://doi.org/10.2139/ssrn.6281738), which gave the oriented component a meaningful time-series application.
 
-I thus motivated an experimental extension to evaluate the utillity of the speedup provided by geometric algebra over standard linear algebra in a financial time series analysis.
-
-The motivation was not to claim that geometric algebra universally beats matrix multiplication; it was to design a compact instruction and test whether the representation of the problem changes the CPU work required for specific financial time series application.
-
 ## Responsibility, architecture and implementation
 
-On `extension-geometric-algebra`, I implemented the `GPROD2` arithmetic kernel and a separate BCA accumulator. Ivan subsequently integrated the custom instruction into the single-cycle top on `matrix-extension`, implemented `MATVEC2`, and prepared the stock-return dataset. I added the accumulator and a disabled lag-one demonstration on both feature lines. .
+I implemented the `GPROD2` arithmetic kernel, a standalone BCA accumulator and a lag-one demonstration. Ivan integrated `GPROD2` into the single-cycle CPU and implemented `MATVEC2`. The original demonstration is available in the commit history of `vector-products`. [Lag-one demonstration](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/testbench/bca_lag1.sv)
 
 The instruction packs signed 8-bit coordinates into the low two bytes of each source register. The result packs a signed 16-bit dot value into `[15:0]` and a signed 16-bit wedge value into `[31:16]`. Using the range `[-127,127]` for inputs keeps both lanes in signed 16 bits; unrestricted signed bytes can wrap in the extreme case, so the numerical contract matters.
 
@@ -834,18 +830,18 @@ flowchart TB
     W --> OUT
 ```
 
-The diagram follows the dot and wedge arithmetic described in the previously reviewed `gprod2.sv`: four independent signed byte products, a sum for the dot output and a difference for the wedge output. It is a combinational 2D vector product, not a full multivector engine or a separately pipelined GPU. The kernel takes two 16-bit packed inputs; the CPU supplies the low halves of its two 32-bit source registers. [`rtl/gprod2.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/gprod2.sv#L1-L25)
+The diagram follows the dot and wedge arithmetic described in the previously reviewed `gprod2.sv`: four independent signed byte products, a sum for the dot output and a difference for the wedge output. It is a combinational 2D vector product, not a full multivector engine or a separately pipelined GPU. The kernel takes two 16-bit packed inputs; the CPU supplies the low halves of its two 32-bit source registers. [`rtl/gprod2.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ee67f988ace99e74bf4340edce6d22a93bb3af25/rtl/gprod2.sv#L1-L25)
 
-For example, `a=(2,3)` and `b=(4,5)` yield `dot=23` and `wedge=-2`, packed into `0xFFFE0017`. Signed extraction is essential; otherwise a negative return would be interpreted as a large positive byte.
+For example, `a=(2,3)` and `b=(4,5)` yield `dot=23` and `wedge=-2`, packed into `0xFFFE0017`. Signed extraction preserves negative coordinates.
 
-On the integrated `matrix-extension`, both operations use the RISC-V `custom-0` opcode `0x0B` with `funct7=0`. `funct3=000` selects `GPROD2` and `funct3=001` selects Ivan's `MATVEC2`; the decoder routes the result through a dedicated writeback choice. The integration decode is linked below to show where my kernel was used, without attributing Ivan's matrix datapath to me:
+On `vector-products`, both operations use the RISC-V `custom-0` opcode `0x0B` with `funct7=0`. `funct3=000` selects `GPROD2` and `funct3=001` selects Ivan's `MATVEC2`; the decoder routes the result through a dedicated writeback choice. The integration decode is linked below to show where my kernel was used, without attributing Ivan's matrix datapath to me:
 
 [`rtl/control_unit.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/rtl/control_unit.sv#L43-L55)
 
 
 ### Bivector Component Analysis (BCA)
 
-The financial experiment looks at two series at a nonzero lag. For an ordered pair of assets and a lag `ℓ`, the antisymmetric second-moment entry is
+For two input series indexed by `i` and `j` at a nonzero lag `ℓ`, the antisymmetric second-moment entry is
 
 $$
 B_{ij}=\frac{1}{2N}\sum_t\left(x_{t,i}x_{t+\ell,j}-x_{t,j}x_{t+\ell,i}\right).
@@ -853,40 +849,34 @@ $$
 
 The high output lane of `GPROD2` supplies one term of the numerator. The accumulator sums those wedges over a window and tracks how many valid point pairs were supplied; normalisation is deliberately external. The standalone accumulator module is linked at the recorded commit:
 
-[`rtl/bca_accumulator.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ffb61da86af658b20f4c8708d67ddb480f610648/rtl/bca_accumulator.sv#L1-L23)
+[`rtl/bca_accumulator.sv`](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/rtl/bca_accumulator.sv#L1-L23)
 
 
 ```mermaid
 flowchart TB
-    A["Packed returns at time t"] --> G["GPROD2: four signed products"]
-    B["Packed returns at time t + lag"] --> G
+    A["Packed vector at time t"] --> G["GPROD2: four signed products"]
+    B["Packed vector at time t + lag"] --> G
     G --> D["Low lane: dot"]
     G --> W["High lane: signed wedge"]
     W --> S["Window sum and valid-pair count"]
     S --> Q["Normalisation and inverse scaling"]
 ```
 
-The hardware computes one ordered pair at one lag. A full multivariate BCA decomposition, eigensystem and financial forecast are outside what this module does. The matrix baseline can obtain the same antisymmetric statistic by forming the lagged cross-moment matrix and subtracting its transpose. That provides a concrete comparison between equivalent mathematics carried through different operand representations.
+The hardware computes one ordered pair at one lag. Forming the lagged cross-moment matrix and subtracting its transpose gives the same antisymmetric statistic.
 
 ## Use of AI tools
 
 I used generative AI while researching the geometric-product formulation, and understnanding the mechanics of it in more detail. I also used AI to help brainstorm tests for my developed SystemVerilog, in being able to test the cycle reduction from both branches. However I verified these and implemented the extension in code myself.
 
 
-### Multivariate financial comparison
+### Vector-product benchmarking
 
-On `matrix-extension`, an independent integer oracle was compared with **actual CPU register writeback** from `GPROD2` and `MATVEC2` for the **535 adjacent pairs** in the checked-in, quantised S&P 500 / FTSE return data: **535/535 matched for each instruction**. The first pair produced `0xFF9F000C` (dot `12`, wedge `-97`). [Dataset snapshot](https://github.com/Uzu-Tech/RISC-V-Team7/blob/ebed9fd45faa3b0418caff0b1091042f2fa15a65/data/uci_istanbul_sp_ftse.csv) · 
-
-ADD CYCLE RESULTS HERE @IVAN
+Ivan led the single-cycle CPU benchmark and I helped. Both instructions produced the expected dot and wedge products for all eight test pairs. Both loops took 7 simulated cycles per pair with prepacked operands. When the inputs were two packed vectors, `GPROD2` still took 7 cycles per pair and `MATVEC2` took 14, including the cost of packing the matrix.
 
 
 ## Challenges and final assessment
 
-The interesting trade-off is the input representation. 
-
-With already-prepacked operands both instructions use four products to compute the same two values, so there is no inherent guarantee that the geometric operation is quicker. 
-
-Given two packed daily-return vectors, `GPROD2` can avoid constructing a special matrix row; if data were already stored as a matrix, the trade-off might change. It demonstrates thoeretically Geometric Algebra could provide a speedup but this is also dependent on the type of data and a fair performance comparison would need complete packing/writeback costs, a suitable scalar baseline and hardware timing, not just an instruction count. 
+Both instructions use four multiplications to compute the same two values. `GPROD2` can work directly on two packed vectors. When the first operand is already available as a packed matrix, `MATVEC2` avoids the extra packing work.
 
 ---
 
@@ -894,8 +884,8 @@ Given two packed daily-return vectors, `GPROD2` can avoid constructing a special
 
 Overall, I really enjoyed this project and learnt a lot! The core part of my contribution was taking the reduced Lab 4 processor towards the 37-instruction RV32I stretch goal. The challenge was less about implementing individual operations than ensuring the control signals, immediate formats and datapath remained consistent as the instruction set expanded. Pipelining introduced another layer of complexity, particularly when the correct operand depended on which instruction had most recently written a register and whether that result was available. Developing independent tests alongside the RTL was important here, as it allowed me to isolate problems which might otherwise have been difficult to identify through CPU-level testing alone.
 
-The geometric algebra extension was the part of the project I found most interesting to pursue beyond the specification. Rather than adding another conventional arithmetic operation, I wanted to investigate whether a different mathematical representation could justify a specialised instruction. It also gave me the opportunity to explore an idea from the research literature and implement it as a custom hardware operation, with a concrete application to multivariate financial time series. The comparison with matrix arithmetic was also a useful reminder that a specialised instruction is only worthwhile if its benefits survive the overheads of using it.
-There are several things I would take further with more time. I would benchmark the geometric algebra and matrix approaches using complete programs on equivalent inputs, including the cost of packing data and moving it through memory, rather than comparing the arithmetic kernels in isolation. I would also extend the pipeline verification to more complex interactions between hazards, branches and exceptions, and investigate full trap-vector handling. These are natural next steps because the individual modules are only as useful as their behaviour when integrated into the processor.
+The geometric algebra extension was the part of the project I found most interesting to pursue beyond the specification. I wanted to investigate whether a different mathematical representation could justify a specialised instruction. It also gave me the opportunity to explore an idea from the research literature and implement it as a custom hardware operation. The comparison with matrix arithmetic was also a useful reminder that a specialised instruction is only worthwhile if its benefits survive the overheads of using it.
+There are several things I would take further with more time. I would extend the pipeline verification to more complex interactions between hazards, branches and exceptions, and investigate full trap-vector handling. These are natural next steps because the individual modules are only as useful as their behaviour when integrated into the processor.
 
 What I value most about this project is how far it developed from its starting point. In Lab 4, I could trace the behaviour of the entire reduced processor through two instructions. By the end, I was working on instruction-set extensions, pipeline dependencies, custom mathematical hardware and fault handling, all within the same architecture. The project made the connection between instruction-set design and hardware implementation much more tangible. An instruction is not just an operation written in assembly; it is a set of decisions about data, control and state that the hardware has to make correctly, every time. 
 Being able to design it, test and come together as a team to see it all work was a very rewarding feeling!
@@ -904,6 +894,5 @@ Being able to design it, test and come together as a team to see it all work was
 
 1. Huthmann, J., Müller, P., Stock, F., Hildenbrand, D. and Koch, A. (2010). [*Compiling Geometric Algebra Computations into Reconfigurable Hardware Accelerators*](https://doi.org/10.4230/DagSemProc.10281.6), Dagstuhl Seminar Proceedings.
 2. Sudjianto, A., Narain, A. and Setiawan, S. (2026). [*Bivector Component Analysis: A Geometric-Algebraic Decomposition of Symmetric and Oriented Structure in Multivariate Time Series*](https://doi.org/10.2139/ssrn.6281738), SSRN working paper.
-3. Akbilgic, O. (2013). [*Istanbul Stock Exchange*](https://archive.ics.uci.edu/dataset/247/istanbul+stock+exchange), UCI Machine Learning Repository.
-4. Patterson, D. A. and Hennessy, J. L., *Computer Organization and Design*, §4.7 (forwarding) and §4.9 (exceptions). The supplied 2014 edition explains MIPS exceptions, so RISC-V trap semantics must be checked separately.
-5. RISC-V International, [RV32I Base Integer ISA](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html) and the [Privileged Architecture](https://docs.riscv.org/reference/isa/_attachments/riscv-privileged.pdf).
+3. Patterson, D. A. and Hennessy, J. L., *Computer Organization and Design*, §4.7 (forwarding) and §4.9 (exceptions). The supplied 2014 edition explains MIPS exceptions, so RISC-V trap semantics must be checked separately.
+4. RISC-V International, [RV32I Base Integer ISA](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html) and the [Privileged Architecture](https://docs.riscv.org/reference/isa/_attachments/riscv-privileged.pdf).

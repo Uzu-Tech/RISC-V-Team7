@@ -14,7 +14,7 @@ My first Keccak interface made the CPU read back the full 200-byte state after e
 | Single-cycle CPU | I wrote the program counter and connected the team’s control unit, ALU, registers and memories in `top.sv`. I wired the branch and jump targets and selected which result each instruction writes back to a register. | [Program counter · fcb22b3](https://github.com/Uzu-Tech/RISC-V-Team7/commit/fcb22b38e1f593d64774648e74b0b52ac1170222) · [Initial top · 73f9f7e](https://github.com/Uzu-Tech/RISC-V-Team7/commit/73f9f7e287409c12783ba81f33c3cb3b76da236b) · [Integrated datapath · cf68828](https://github.com/Uzu-Tech/RISC-V-Team7/commit/cf688282b01fbf7227fd6033bca25eb33f01289d) |
 | CPU verification | I wrote seven whole-CPU tests. They checked loads and stores, branches and jump return addresses, the F1 sequence and reset, and whether nested C calls returned the right sum and restored the stack pointer. | [Test programs and assertions · 99bf4ce](https://github.com/Uzu-Tech/RISC-V-Team7/commit/99bf4ceb6b475785ebb4fa2a8e98fd21b219ac6b) |
 | F1 starting lights and Vbuddy | I wrote the F1 assembly, ran it on the physical Vbuddy, and added timing output so I could check each light change. Kobi wrote the C++ wrapper I used to drive the board. | [F1 assembly · b2366cd](https://github.com/Uzu-Tech/RISC-V-Team7/commit/b2366cd7520e9b33eabe40044ec6f96840c4eab2) · [Vbuddy timing · 09f0151](https://github.com/Uzu-Tech/RISC-V-Team7/commit/09f0151077c1c2d6a4c14fd77965e615d53a1ebe) |
-| Matrix extension | I designed `MATVEC2` to multiply a packed 2×2 matrix by a vector and compared it with Pranav’s `GPROD2` on 535 stock-return pairs. Including the cost of packing the matrix, my loop used 7,490 cycles against 65,946 for scalar RV32I. | [Matrix RTL and benchmark results · 437259a](https://github.com/Uzu-Tech/RISC-V-Team7/commit/437259a776e3ffc8d585aa3740cb06c7ee2a970e) |
+| Matrix extension | I designed `MATVEC2` to multiply a packed 2×2 matrix by a vector. I led the simulated cycle-count comparison with Pranav’s `GPROD2`, with help from Pranav. | [Matrix RTL](../rtl/matvec2.sv) · [Single-cycle wiring · 437259a](https://github.com/Uzu-Tech/RISC-V-Team7/blob/437259a776e3ffc8d585aa3740cb06c7ee2a970e/rtl/top.sv) |
 
 ## Post-quantum extension
 
@@ -180,7 +180,7 @@ My next simulation would use Keccak with `MODMULQ` switched off, so I could meas
 
 ## Other contributions
 
-**Matrix extension.** I wrote `MATVEC2` to multiply a 2×2 matrix by a vector and compared it with Pranav’s `GPROD2` on stock returns. My four unit tests checked packing, signs and row sums. All 535 pairs matched the reference, and my loop achieved an **8.80× speedup over scalar RV32I** even with the cost of packing the matrix.
+**Matrix extension.** I wrote `MATVEC2` to multiply a 2×2 matrix by a vector. I led the benchmark comparing it with `GPROD2` on the single-cycle CPU, with help from Pranav. Both instructions produced the expected dot and wedge products for all eight test pairs. With prepacked operands, both loops took 7 simulated cycles per pair. Starting with two packed vectors, `GPROD2` still took 7 cycles per pair and `MATVEC2` took 14 because its loop had to pack the matrix.
 
 **Single-cycle CPU.** I wrote the program counter and wired the complete single-cycle datapath in `top.sv`. For a `jal`, I connected the PC plus the immediate to the next-PC input and routed PC + 4 back to the destination register so the subroutine could return. Kobi later integrated the pipelined top module. Before I wrote the tests for the single-cycle top module, I used AI to think through which paths I might miss. The seven integration tests I wrote exercised all three ways to select the next instruction address and all five sources for register writeback. [My single-cycle wiring](https://github.com/Uzu-Tech/RISC-V-Team7/blob/cf688282b01fbf7227fd6033bca25eb33f01289d/rtl/top.sv) · [Kobi’s pipelined integration](https://github.com/Uzu-Tech/RISC-V-Team7/commit/8323ccd89c0f1ecad9eb3fac413420f09ff5e76a)
 
@@ -201,4 +201,8 @@ The seventh test ran a compiled C program, `nested_calls_array.c`, and checked t
 - AI helped me understand PQClean’s C code.
 - AI wrote the PQC linker script, startup assembly and CMake code for the ML-KEM builds.
 - I used AI to brainstorm the Keccak layout and plan coverage before writing my top-module tests.
+- I led the vector-product benchmark with help from Pranav. I compared `GPROD2` and `MATVEC2` with
+  prepacked operands and with two packed vectors to measure the cost of building the matrix.
+  I used AI to help write the assembly loops in `vector_products.S` and the C++ test harness in
+  `vector_products.cpp`, which checks the results and counts simulated cycles.
 - AI helped me format my statement and check it covered what the brief asked for.
