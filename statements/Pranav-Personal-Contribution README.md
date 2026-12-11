@@ -5,7 +5,7 @@ I also further contributed to the forwarding unit in hazard handling as well as 
 
 I also built a geometric algebra extension that computes the dot and wedge products of two packed 2D vectors in one instruction.
 
-I first built the instruction-control and immediate-generation side of the small CPU in Lab 4, then created `control-alu-extension` from the team's `main` branch and developed it into a much wider execution and control system. That became the basis of the further stretch goal to support 37 ordinary RV32I instructions. 
+I first built the instruction-control and immediate-generation side of the small CPU in Lab 4, then branched from the team's `main` and developed it into a much wider execution and control system ([662dba8](https://github.com/Uzu-Tech/RISC-V-Team7/commit/662dba8)). That became the basis of the further stretch goal to support 37 ordinary RV32I instructions. 
 
 Once the instruction set was working, I moved to pipeline forwarding, the custom geometric algebra extension and exception detection.
 
@@ -48,9 +48,9 @@ This is the code snipper for `ADDI`/`BNE` decode from the minimal Lab 4 implemen
             end
 ```
 
-## Stage 2: Building `control-alu-extension` from the reduced design
+## Stage 2: Extending the control unit and ALU from the reduced design
 
-I created `control-alu-extension` from `main` to take the CPU beyond that two-instruction starting point. I expanded the control decoder alongside `alu.sv` and `sign_extend.sv`, because adding an instruction to only one of those modules would not make it executable.
+I branched from `main` to take the CPU beyond that two-instruction starting point ([662dba8](https://github.com/Uzu-Tech/RISC-V-Team7/commit/662dba8)). I expanded the control decoder alongside `alu.sv` and `sign_extend.sv`, because adding an instruction to only one of those modules would not make it executable.
 
 I started with the arithmetic families. R-type instructions use two register operands; I-type arithmetic replaces the second register with a sign-extended immediate. The decoder needed to distinguish these, select the correct ALU operation, and enable register writeback. I extended support for arithmetic and bitwise operations, left and right shifts, and signed and unsigned comparisons. The distinction between `SLT` and `SLTU`, or `SRL` and `SRA`, matters for negative operands; `funct7` bit 5 distinguishes `ADD` from `SUB` and the right-shift variants where appropriate. The ALU also needs only the **low five bits** of the shift operand for RV32I.
 
@@ -663,7 +663,7 @@ For `JALR`, clearing the lowest target bit is an ISA requirement. The link regis
 
 I used Verilator and GoogleTest for unit testing . The independently checked integrated `single-cycle-CPU` revision passed **26/26 tests**: **4 ALU**, **6 control-unit**, **4 sign-extension**, **5 branch-unit** and **7 CPU integration** cases. The reference-based ALU tests used 2,000 seeded input values per operation, while the immediate tests used 3,000 patterns per format. 
 
-These can be found in the testebench folder of the `control-alu-extension` (not carried to main as individual modular unit tests) I carried out individual unit tests for each module found in the `control-alu-extension` testbench -> tests -> alu.cpp / signextend.cpp / controlunit.cpp 
+I wrote individual unit tests for the ALU, control unit and sign extension. They were carried into the `single-cycle-CPU` branch ([a671b9b](https://github.com/Uzu-Tech/RISC-V-Team7/commit/a671b9b)), where they are in `verification/tests/` as [alu.cpp](https://github.com/Uzu-Tech/RISC-V-Team7/blob/single-cycle-CPU/verification/tests/alu/alu.cpp), [control_unit.cpp](https://github.com/Uzu-Tech/RISC-V-Team7/blob/single-cycle-CPU/verification/tests/control_unit/control_unit.cpp) and [sign_extend.cpp](https://github.com/Uzu-Tech/RISC-V-Team7/blob/single-cycle-CPU/verification/tests/sign_extend/sign_extend.cpp). They were not carried to `main` as separate unit tests.
 
 My tests checked positive and negative operands, signed/unsigned comparisons, shift behaviour, negative branch offsets, load/store widths, illegal defaults, jumps that must skip instructions and jumps that must also write a correct link address.
 
